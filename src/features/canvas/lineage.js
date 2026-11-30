@@ -11,37 +11,73 @@ const findParent = (byKey, child) => child.uses
   : undefined
 
 export function createLineageLayout(contracts) {
-  const byKey = new Map(contracts.map(c => [contractKey(c), c]))
-  const depthMemo = new Map()
-  const depthFor = (contract, visited = new Set()) => {
-    if (depthMemo.has(contract.id)) return depthMemo.get(contract.id)
-    if (visited.has(contract.id)) return 0 // tolerate draft cycles; validator rejects them
-    const parent = findParent(byKey, contract)
-    const depth = parent && parent.id !== contract.id
-      ? 1 + depthFor(parent, new Set([...visited, contract.id]))
-      : 0
-    depthMemo.set(contract.id, depth)
-    return depth
+  // A compact, deterministic forest: roots in columns, direct children
+  // centered below their actual pinned parent version, no overlapping nodes.
+  const ordered = [...contracts].sort((a, b) =>
+    a.name.localeCompare(b.name) || Number(a.version) - Number(b.version) ||
+    String(a.id).localeCompare(String(b.id)))
+  const byKey = new Map(ordered.map(c => [contractKey(c), c]))
+  const byId = new Map(ordered.map(c => [c.id, c]))
+  const parent = new Map()
+  for (const c of ordered) {
+    const candidate = findParent(byKey, c)
+    if (candidate && candidate.id !== c.id) parent.set(c.id, candidate.id)
   }
-  const layers = new Map()
-  for (const c of contracts) {
-    const depth = depthFor(c)
-    if (!layers.has(depth)) layers.set(depth, [])
-    layers.get(depth).push(c)
-  }
-  const maxCount = Math.max(1, ...[...layers.values()].map(group => group.length))
-  const width = Math.max(680, maxCount * (NODE_WIDTH + X_GAP) + 120)
-  const positions = {}
-  for (const [level, group] of [...layers.entries()].sort((a, b) => a[0] - b[0])) {
-    const groupWidth = group.length * NODE_WIDTH + (group.length - 1) * X_GAP
-    const startX = (width - groupWidth) / 2
-    for (const [i, c] of group.entries()) positions[c.id] = {
-      x: startX + i * (NODE_WIDTH + X_GAP),
-      y: 66 + level * (NODE_HEIGHT + Y_GAP),
+
+  // Defensive cycle cleanup for malformed drafts: promote one node per cycle
+  // to a root so every block still receives a visible, unique position.
+  for (const c of ordered) {
+    const visited = new Set([c.id])
+    let cursor = c.id
+    while (parent.has(cursor)) {
+      const next = parent.get(cursor)
+      if (visited.has(next)) {
+        parent.delete(cursor)
+        break
+      }
+      visited.add(next)
+      cursor = next
     }
   }
-  const maxLevel = Math.max(0, ...layers.keys())
-  return { positions, width, height: Math.max(430, 66 + (maxLevel + 1) * (NODE_HEIGHT + Y_GAP)) }
+  const children = new Map(ordered.map(c => [c.id, []]))
+  for (const [child, owner] of parent) children.get(owner)?.push(child)
+  const roots = ordered.filter(c => !parent.has(c.id)).map(c => c.id)
+  const widthMemo = new Map()
+  const subtreeWidth = id => {
+    if (widthMemo.has(id)) return widthMemo.get(id)
+    const descendants = children.get(id) || []
+    const total = descendants.reduce((w, child) => w + subtreeWidth(child), 0) +
+      Math.max(0, descendants.length - 1) * X_GAP
+    const width = Math.max(NODE_WIDTH, total)
+    widthMemo.set(id, width)
+    return width
+  }
+  const totalWidth = roots.reduce((sum, id) => sum + subtreeWidth(id), 0) +
+    Math.max(0, roots.length - 1) * (X_GAP + 35)
+  const width = Math.max(680, totalWidth + 120)
+  const positions = {}
+  let maxDepth = 0
+  function arrange(id, left, depth) {
+    maxDepth = Math.max(maxDepth, depth)
+    const allocated = subtreeWidth(id)
+    positions[id] = { x: left + (allocated - NODE_WIDTH) / 2,
+      y: 66 + depth * (NODE_HEIGHT + Y_GAP) }
+    const descendants = children.get(id) || []
+    const used = descendants.reduce((sum, child) => sum + subtreeWidth(child), 0) +
+      Math.max(0, descendants.length - 1) * X_GAP
+    let cursor = left + (allocated - used) / 2
+    for (const child of descendants) {
+      arrange(child, cursor, depth + 1)
+      cursor += subtreeWidth(child) + X_GAP
+    }
+  }
+  let cursor = (width - totalWidth) / 2
+  for (const root of roots) {
+    arrange(root, cursor, 0)
+    cursor += subtreeWidth(root) + X_GAP + 35
+  }
+  return { positions, width,
+    height: Math.max(430, 66 + (maxDepth + 1) * (NODE_HEIGHT + Y_GAP)) }
 }
 
 // Shape-bound connector geometry, similar to Excalidraw arrows.
