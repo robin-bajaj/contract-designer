@@ -128,10 +128,10 @@ class FastValidationTests(unittest.TestCase):
             self.assertEqual(role,"team-a")
             (project/"models/semantic_models/team_c").mkdir(parents=True)
             (project/"models/semantic_models/team_c/fi.yml").write_text(
-                "version: 2\\nmodels:\\n  - name: stg_team_c_positions\\n"
-                "    config:\\n      meta:\\n        uses:\\n          name: cdo.position\\n          version: 1\\n"
+                "version: 2\nmodels:\n  - name: stg_team_c_positions\n"
+                "    config:\n      meta:\n        uses:\n          name: cdo.position\n          version: 1\n"
             )
-            (project/"dbt_project.yml").write_text("name: linked\\nprofile: linked\\n")
+            (project/"dbt_project.yml").write_text("name: linked\nprofile: linked\n")
             return {**connection,"revision":"a"*40}
         def runner(step,argv,cwd,env=None,timeout=65):
             calls.append(step)
@@ -141,7 +141,7 @@ class FastValidationTests(unittest.TestCase):
             if step == "CDO inheritance compiler":
                 file=Path(cwd)/"models/semantic_models/team_c/fi.yml"
                 self.assertIn("uses:",file.read_text())
-                file.write_text("version: 2\\nmodels:\\n  - name: stg_team_c_positions\\n")
+                file.write_text("version: 2\nmodels:\n  - name: stg_team_c_positions\n")
             if step == "dbt Core parse":
                 file=Path(cwd)/"models/semantic_models/team_c/fi.yml"
                 self.assertNotIn("uses:",file.read_text())
