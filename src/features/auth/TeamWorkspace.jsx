@@ -6,7 +6,7 @@ import { listPortalModels, listPortalSources, deletePortalDraft, dbtBackendStatu
 import { teamConnectedModels, teamConnectedFile } from '../../services/portal/projectConnectionApi.js'
 import { fetchGovernanceContracts } from '../../services/github/githubRegistry.js'
 import TeamModelEditor from './TeamModelEditor.jsx'
-import ProjectFileTree from './ProjectFileTree.jsx'
+import TeamWorkspaceFrame from './TeamWorkspaceFrame.jsx'
 import ProjectConnectionsAdmin from './ProjectConnectionsAdmin.jsx'
 import { describeTeamSemanticModel } from '../../domain/semantics/teamModelView.js'
 import './TeamWorkspace.css'
@@ -185,41 +185,46 @@ export default function TeamWorkspace({ role, roleOptions = ROLE_OPTIONS }) {
     } catch { return [] }
   }), [models, contracts, role])
   const currentModel = presentations.find(model => model.id === selectedId) || presentations[0]
+  const refreshWorkspace = () => setGeneration(value => value + 1)
+  const createModel = () => { setConnecting(false); setEditing(null); setCreating(true) }
+  const manageConnections = () => { setCreating(false); setConnecting(true) }
+  const openSidebarFile = path => {
+    setConnecting(false); setCreating(false); setEditing(null)
+    openConnectedFile(path)
+  }
+  const frame = content => <TeamWorkspaceFrame
+    roleLabel={workspace.label} connection={connectedCatalog?.connection}
+    files={discoveredFiles} openedPath={openedFile?.path}
+    catalogLoading={catalogLoading} catalogError={catalogError}
+    creating={creating} connecting={connecting}
+    onOpenFile={openSidebarFile} onCreateModel={createModel}
+    onRefresh={refreshWorkspace} onManageConnections={manageConnections}>
+    {content}
+  </TeamWorkspaceFrame>
 
-  if (connecting) return <ProjectConnectionsAdmin role={role}
-    onBack={()=>{setConnecting(false);setGeneration(current=>current+1)}}/>
+  if (connecting) return frame(<ProjectConnectionsAdmin role={role}
+    onBack={() => { setConnecting(false); refreshWorkspace() }}/>)
 
-  if (creating) return <div className="team-page"><TeamModelEditor key={editing?.id||'new'} role={role} contracts={contracts}
-    sourceModels={sourceModels} initialDraft={editing}
-    onBack={()=>{setCreating(false);setEditing(null);setGeneration(value=>value+1)}}/></div>
+  if (creating) return frame(<TeamModelEditor key={editing?.id || 'new'} role={role}
+    contracts={contracts} sourceModels={sourceModels} initialDraft={editing}
+    onBack={() => { setCreating(false); setEditing(null); refreshWorkspace() }}/>)
 
-  return <div className="team-page">
-    <main className="team-dashboard">
+  return frame(<div className="team-dashboard">
       <div className="team-dashboard-title">
-        <div><span className="team-label">CONNECTED DBT PROJECT</span><h1>{workspace?.label} Workspace</h1>
-          <p>{workspace?.description} · Create staging and semantic models, inherit CDO definitions, validate, and publish—all in one place.</p></div>
-        <div className="team-dashboard-actions"><button type="button" className="outline" disabled={loading} onClick={()=>setConnecting(true)}><GitBranch size={15}/> Team Lead: Manage connections</button>
-        <button type="button" className="primary team-create-button" disabled={loading||Boolean(error)} onClick={()=>{setEditing(null);setCreating(true)}}><Plus size={15}/> Create Semantic Model</button>
-        <button type="button" className="outline" disabled={loading} onClick={() => setGeneration(v => v + 1)}>
-          <RefreshCw size={15}/>{loading ? 'Loading...' : 'Refresh models'}
-        </button></div>
+        <div><span className="team-label">TEAM WORKSPACE</span><h1>{workspace.label} Workspace</h1>
+          <p>{workspace.description} · Browse models, inherit CDO definitions, validate, and publish.</p></div>
+        <div className="team-dashboard-actions">
+          <button type="button" className="outline" disabled={loading} onClick={refreshWorkspace}>
+            <RefreshCw size={15}/>{loading ? 'Loading...' : 'Refresh Models'}
+          </button>
+          <button type="button" className="primary team-create-button"
+            disabled={loading || Boolean(error)} onClick={createModel}>
+            <Plus size={15}/> Create Semantic Model
+          </button>
+        </div>
       </div>
 
-      <div className="dbt-studio-layout">
-        <aside className="dbt-studio-sidebar" aria-label="dbt project files">
-          <div className="dbt-sidebar-heading">
-            <Database size={17}/>
-            <div><strong>{connectedCatalog?.connection?.projectName || 'dbt project'}</strong><small>{connectedCatalog?.connection?.repository || 'Connect a dbt Cloud project'}</small></div>
-            <button type="button" className="outline" title="Refresh project files" onClick={()=>setGeneration(v=>v+1)}><RefreshCw size={15}/></button>
-          </div>
-          {!catalogLoading && connectedCatalog?.connection && !Array.isArray(connectedCatalog.files) &&
-            <p className="dbt-backend-warning">Only {discoveredFiles.length} previously discovered files are available because the Python backend has not been restarted. Stop the backend process, restart <code>npm run dev:api</code>, then click Refresh models. Reloading the browser alone will not fix this.</p>}
-          {connectedCatalog?.connection
-            ? <ProjectFileTree paths={discoveredFiles} onOpen={openConnectedFile}
-                onCreate={()=>{setEditing(null);setCreating(true)}}/>
-            : <p className="dbt-backend-warning">Connect your project to browse files.</p>}
-        </aside>
-        <div className="dbt-studio-main">
+      <div className="dbt-studio-main">
       <section className="team-detail-section team-connected-project dbt-editor-shell" aria-label="Connected dbt Cloud project inventory">
         {catalogLoading && <p role="status">Discovering source files from your connected project…</p>}
         {catalogError && <p className="team-error" role="alert">Unable to discover the connected project: {catalogError}</p>}
@@ -280,8 +285,6 @@ export default function TeamWorkspace({ role, roleOptions = ROLE_OPTIONS }) {
       {loading && <div className="team-loading" role="status">Loading your models and approved contracts…</div>}
       {error && <div className="team-error" role="alert"><AlertCircle size={18}/>Unable to load your workspace: {error}. <button onClick={() => setGeneration(v => v + 1)}>Retry</button></div>}
       <p className="team-demo-note">Viewing committed files from the linked Git repository. Changes to GitHub are not yet enabled.</p>
-        </div>
       </div>
-    </main>
-  </div>
+  </div>)
 }
