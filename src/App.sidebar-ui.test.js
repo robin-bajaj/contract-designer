@@ -16,12 +16,13 @@ test('CDO explorer has a single compact library heading and count', () => {
 test('search, GitHub sync, YAML import and composition remain actionable', () => {
   assert.match(app, /aria-label="Search contracts"/)
   assert.match(app, /aria-label="Clear search" onClick=\{\(\) => setSearch\(''\)\}/)
-  assert.match(app, /aria-label="Sync from GitHub" onClick=\{\(\) => syncGitHub\(githubToken\)\}/)
+  assert.match(app, /aria-label="Refresh contracts from GitHub"/)
+  assert.match(app, /onClick=\{\(\) => syncGitHub\(githubToken\)\}/)
   assert.match(app, /setView\('composition'\)/)
   assert.match(app, /importRef\.current\?\.click\(\)/)
 })
-test('long catalog scrolls and explanatory text is collapsed', () => {
+test('long catalog scrolls and obsolete help is removed', () => {
   assert.match(css, /\.sidebar-tree-region\{min-height:0;overflow-y:auto/)
-  assert.match(app, /<details className="sidebar-help">/)
-  assert.match(app, /<summary>About this library<\/summary>/)
+  assert.doesNotMatch(app, /<details className="sidebar-help">/)
+  assert.doesNotMatch(app, /About this library/)
 })

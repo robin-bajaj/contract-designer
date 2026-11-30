@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 import yaml from 'js-yaml'
-import { ChevronLeft, ChevronRight, CircleAlert, FolderTree, GitBranch, RotateCcw, Search, Upload, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleAlert, FolderTree, GitBranch, RotateCcw, Search, Upload, X, Database, Network } from 'lucide-react'
 import { toContractDocument, validateContract } from './domain/contracts/contracts.js'
 import ContractCanvas from './features/canvas/ContractCanvas.jsx'
 import ContractExplorer from './features/explorer/ContractExplorer.jsx'
 import ContractEditor from './features/editor/ContractEditor.jsx'
 import CompositionDesigner from './features/composition/CompositionDesigner.jsx'
 
-import { fetchGovernanceContracts } from './services/github/githubRegistry.js'
+import { fetchGovernanceContracts, validateContractSource } from './services/github/githubRegistry.js'
 import { restoreRegistryBaseline, persistRegistryBaseline } from './services/storage/registryCache.js'
 import { publishContractPR, GOVERNANCE_REPO } from './services/github/githubPublish.js'
 import './styles.css'
@@ -29,27 +29,40 @@ function App() {
   const [publishedPR, setPublishedPR] = useState(null)
   const [syncingRegistry, setSyncingRegistry] = useState(false)
   const [registryStatus, setRegistryStatus] = useState('')
-  const syncGitHub = async (token = '', silent = false) => {
+  const [sourceConfig, setSourceConfig] = useState({ repository: GOVERNANCE_REPO, branch: 'main' })
+  const [sourceDraft, setSourceDraft] = useState({ repository: GOVERNANCE_REPO, branch: 'main' })
+  const [sourceOpen, setSourceOpen] = useState(false)
+  const syncGitHub = async (token = '', silent = false, selection = sourceConfig) => {
     setSyncingRegistry(true)
     try {
-      const remote = await fetchGovernanceContracts(fetch, token)
+      const checked = validateContractSource(selection.repository.trim(), selection.branch.trim())
+      const remote = await fetchGovernanceContracts(fetch, token, checked)
       // GitHub main is the sole source for the catalog: never merge local samples or drafts.
       setContracts(remote)
-      persistRegistryBaseline(remote)
+      // Only cache the official governance catalog. Avoid showing another
+      // repository's contracts as the governance source at next startup.
+      if (checked.repository === GOVERNANCE_REPO && checked.branch === 'main') persistRegistryBaseline(remote)
+      setSourceConfig(checked)
+      setSourceDraft(checked)
+      setSourceOpen(false)
       setDraftContract(null)
       setActiveId(null)
       setView('canvas')
-      const summary = `${remote.length} approved contracts loaded from GitHub main.`
+      const summary = `${remote.length} contracts loaded from ${checked.repository} (${checked.branch}).`
       setRegistryStatus(summary)
       if (!silent) setNotice(summary)
     } catch (error) {
-      setRegistryStatus(`GitHub sync unavailable: ${error.message}. Showing last loaded GitHub snapshot, if available.`)
+      setRegistryStatus(`GitHub load failed: ${error.message}. Current source remains unchanged.`)
       if (!silent) setNotice(`GitHub sync failed: ${error.message}`)
     } finally { setSyncingRegistry(false) }
   }
   useEffect(() => { syncGitHub('', true) }, []) // Load approved main-branch contracts on startup.
   const publish = async () => {
     if (!active || publishing) return
+    if (sourceConfig.repository !== GOVERNANCE_REPO || sourceConfig.branch !== 'main') {
+      setNotice(`Publishing requires the official governance source (${GOVERNANCE_REPO}, main). Switch the source before publishing.`)
+      return
+    }
     const errors = validateContract(active, contracts)
     setValidation(errors)
     if (errors.length) { setNotice('Resolve validation issues before submitting a pull request.'); return }
@@ -132,16 +145,28 @@ function App() {
           </button>
         </div>
         {!sidebarCollapsed && <>
-          <button type="button" className={`sidebar-workspace-link ${view === 'composition' ? 'active' : ''}`}
-            aria-current={view === 'composition' ? 'page' : undefined}
-            onClick={() => { setView('composition'); setNotice('') }}>
-            <GitBranch size={17}/><span>Enterprise Composition</span><ChevronRight size={15} className="sidebar-link-arrow"/>
-          </button>
           <div className="sidebar-library-head">
             <div className="sidebar-library-name"><FolderTree size={18}/><strong>Contracts</strong><span className="sidebar-count">{contracts.length}</span></div>
-            <button type="button" className="sidebar-icon-action" disabled={syncingRegistry} title="Sync approved contracts from GitHub" aria-label="Sync from GitHub" onClick={() => syncGitHub(githubToken)}>
+            <button type="button" className="sidebar-icon-action" disabled={syncingRegistry} title={`Refresh contracts from ${sourceConfig.repository} (${sourceConfig.branch})`} aria-label="Refresh contracts from GitHub" data-tooltip={`Refresh contracts from ${sourceConfig.repository} (${sourceConfig.branch})`} onClick={() => syncGitHub(githubToken)}>
               <RotateCcw size={16} className={syncingRegistry ? 'sidebar-spinning' : ''}/>
             </button>
+          </div>
+          <div className="sidebar-source-selector">
+            <button type="button" className="sidebar-source-trigger" aria-expanded={sourceOpen}
+              onClick={() => setSourceOpen(open => !open)} title="Choose the GitHub repository and branch used for this contract canvas">
+              <Database size={14}/><span className="sidebar-source-details"><strong>{sourceConfig.repository}</strong><small>Branch: {sourceConfig.branch} · contracts/</small></span>
+              {sourceOpen ? <ChevronLeft size={14}/> : <ChevronRight size={14}/>}
+            </button>
+            {sourceOpen && <form className="sidebar-source-form" onSubmit={event => {
+              event.preventDefault()
+              syncGitHub(githubToken, false, sourceDraft)
+            }}>
+              <label>GitHub repository (owner/repo)<input aria-label="Contract GitHub repository" value={sourceDraft.repository} onChange={event => setSourceDraft(v => ({ ...v, repository: event.target.value }))} required/></label>
+              <label>Branch<input aria-label="Contract GitHub branch" value={sourceDraft.branch} onChange={event => setSourceDraft(v => ({ ...v, branch: event.target.value }))} required/></label>
+              <label>GitHub token (optional for private repos)<input aria-label="Contract GitHub token" type="password" autoComplete="off" value={githubToken} onChange={event => setGithubToken(event.target.value)} placeholder="Read-only GitHub token"/></label>
+              <button type="submit" disabled={syncingRegistry}>Load contracts</button>
+              <small>Reads YAML from contracts/. Publishing still targets {GOVERNANCE_REPO}; loading another repository is read-only.</small>
+            </form>}
           </div>
           <label className="search sidebar-search"><Search size={17}/><input aria-label="Search contracts" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search contracts..."/>{search && <button type="button" className="sidebar-clear-search" aria-label="Clear search" onClick={() => setSearch('')}><X size={14}/></button>}</label>
           {registryStatus && <p className="registry-sync-status" role="status">{registryStatus}</p>}
@@ -151,17 +176,18 @@ function App() {
           <div className="sidebar-bottom">
             <button className="sidebar-import-action" type="button" onClick={() => importRef.current?.click()}><Upload size={16}/> Import contract YAML</button>
             <input ref={importRef} accept=".yml,.yaml,text/yaml" type="file" hidden onChange={importContract}/>
-            <details className="sidebar-help">
-              <summary>About this library</summary>
-              <p>Only approved contracts on governance GitHub main appear here. Unpublished changes remain in the editor until published through a PR. Export your YAML as a backup before leaving.</p>
-            </details>
+
           </div>
         </>}
       </aside>
       <main className={`main-content ${view === 'canvas' ? 'canvas-main-content' : ''}`}>
+        {view !== 'edit' && <nav className="cdo-workspace-tabs" aria-label="CDO workspace views">
+          <button type="button" className={view === 'canvas' ? 'active' : ''} aria-current={view === 'canvas' ? 'page' : undefined} onClick={() => setView('canvas')}><Network size={16}/> Contract Graph</button>
+          <button type="button" className={view === 'composition' ? 'active' : ''} aria-current={view === 'composition' ? 'page' : undefined} onClick={() => setView('composition')}><GitBranch size={16}/> Enterprise Composition</button>
+        </nav>}
         {notice && <div className="notice"><CircleAlert size={16}/><span>{notice}</span><button className="icon-quiet" onClick={() => setNotice('')}><X size={15}/></button></div>}
         {view === 'composition' ? <CompositionDesigner githubToken={githubToken} setGithubToken={setGithubToken} onBack={() => setView('canvas')}/> : view === 'canvas' ? <>
-          <div className="page-head"><h1>My Contracts</h1></div>
+          <div className="page-head"><h1>Contract Inheritance Graph</h1></div>
           <div className="graph-area"><ContractCanvas contracts={cards} onOpen={open} onCreateStandalone={() => addContract(false)} onCreateChild={parent => addContract(true, parent)}/></div>
         </> : active ? <ContractEditor
           active={active} contracts={contracts} selectedYaml={selectedYaml}

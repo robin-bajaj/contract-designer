@@ -25,19 +25,28 @@ export function parseRegistryContract(source) {
 }
 
 /** Read only files committed to governance main. A CDN fallback handles GitHub REST throttling. */
-export async function fetchGovernanceContracts(fetchImpl = fetch, token = '') {
+export function validateContractSource(repository, branch = 'main') {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || repository.includes('..'))
+    throw Error('Repository must be in owner/repository format.')
+  if (!/^[A-Za-z0-9_./-]+$/.test(branch) || branch.includes('..') || branch.startsWith('/') || branch.endsWith('/') || branch.includes('//'))
+    throw Error('Invalid GitHub branch name.')
+  return { repository, branch }
+}
+
+export async function fetchGovernanceContracts(fetchImpl = fetch, token = '', options = {}) {
+  const { repository, branch } = validateContractSource(options.repository || GOVERNANCE_REPO, options.branch || 'main')
   const headers = { Accept: 'application/vnd.github+json' }
   if (token?.trim()) headers.Authorization = `Bearer ${token.trim()}`
-  const prefix = `https://api.github.com/repos/${GOVERNANCE_REPO}`
+  const prefix = `https://api.github.com/repos/${repository}`
   let entries = []
-  const listing = await fetchImpl(`${prefix}/contents/contracts?ref=main`, { headers })
+  const listing = await fetchImpl(`${prefix}/contents/contracts?ref=${encodeURIComponent(branch)}`, { headers })
   if (listing.ok) {
     const files = await listing.json()
     if (!Array.isArray(files)) throw Error('Invalid GitHub registry listing')
     entries = files.filter(f => f.type === 'file' && /\.ya?ml$/i.test(f.name)).map(f => f.name)
   } else if (listing.status === 403 || listing.status === 429) {
     // Public CDN metadata is separate from api.github.com rate limits.
-    const fallback = await fetchImpl(`https://data.jsdelivr.com/v1/package/gh/${GOVERNANCE_REPO}@main/flat`)
+    const fallback = await fetchImpl(`https://data.jsdelivr.com/v1/package/gh/${repository}@${branch}/flat`)
     if (!fallback.ok) throw Error(`Registry listing limited (GitHub HTTP ${listing.status}, CDN HTTP ${fallback.status}). Try again later.`)
     const result = await fallback.json()
     entries = (result.files || []).map(f => f.name).filter(name => /^\/contracts\/[^/]+\.ya?ml$/i.test(name)).map(name => name.split('/').pop())
@@ -45,10 +54,21 @@ export async function fetchGovernanceContracts(fetchImpl = fetch, token = '') {
   if (!entries.length) throw Error('No YAML contracts found in the governance registry')
   const contracts = await Promise.all(entries.map(async name => {
     // Public raw content avoids one GitHub REST request per contract.
-    const rawUrl = `https://raw.githubusercontent.com/${GOVERNANCE_REPO}/main/contracts/${encodeURIComponent(name)}`
-    let response = await fetchImpl(rawUrl)
+    const rawUrl = `https://raw.githubusercontent.com/${repository}/${branch}/contracts/${encodeURIComponent(name)}`
+    let response
+    if (token?.trim()) {
+      // Private repositories require authenticated Contents API; never send
+      // user tokens to public raw/CDN endpoints.
+      const encodedPath = encodeURIComponent(name)
+      const file = await fetchImpl(`${prefix}/contents/contracts/${encodedPath}?ref=${encodeURIComponent(branch)}`, { headers })
+      if (!file.ok) throw Error(`Unable to read ${name} (GitHub HTTP ${file.status})`)
+      const payload = await file.json()
+      const bytes = Uint8Array.from(atob(String(payload.content || '').replace(/\s/g, '')), char => char.charCodeAt(0))
+      return parseRegistryContract(new TextDecoder().decode(bytes))
+    }
+    response = await fetchImpl(rawUrl)
     if (!response.ok) {
-      response = await fetchImpl(`https://cdn.jsdelivr.net/gh/${GOVERNANCE_REPO}@main/contracts/${encodeURIComponent(name)}`)
+      response = await fetchImpl(`https://cdn.jsdelivr.net/gh/${repository}@${branch}/contracts/${encodeURIComponent(name)}`)
     }
     if (!response.ok) throw Error(`Unable to read ${name} (HTTP ${response.status})`)
     return parseRegistryContract(await response.text())
