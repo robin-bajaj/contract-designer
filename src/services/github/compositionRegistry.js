@@ -1,0 +1,139 @@
+import yaml from 'js-yaml'
+
+export const COMPOSITION_REPO = 'robin-bajaj/cdo-semantic-governance'
+export const COMPOSITION_PATH = 'compositions/cdo_position_v1.yml'
+export const MODELS_REPO = 'robin-bajaj/federated-semantic-poc'
+export const CORE_ATTRIBUTES = ['position_id', 'report_date', 'profit_loss']
+export const ENTERPRISE_METRICS = ['cdo_total_profit_loss', 'cdo_position_row_count']
+const ID = /^[A-Za-z_][A-Za-z0-9_]*$/
+const FALLBACK = 'generated/production'
+
+function githubHeaders(token) {
+  return { Accept: 'application/vnd.github+json', ...(token?.trim() ? { Authorization: 'Bearer ' + token.trim() } : {}) }
+}
+async function github(path, token, fetchImpl, options = {}) {
+  const res = await fetchImpl('https://api.github.com' + path, {
+    ...options, headers: { ...githubHeaders(token), ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw Error('GitHub ' + res.status + ': ' + (data.message || 'Request failed'))
+  return data
+}
+function decodeBase64(value) {
+  const binary = atob(value.replace(/\s/g, ''))
+  const bytes = Uint8Array.from(binary, char => char.charCodeAt(0))
+  return new TextDecoder().decode(bytes)
+}
+function encodeBase64(value) {
+  const bytes = new TextEncoder().encode(value)
+  let result = ''
+  for (const b of bytes) result += String.fromCharCode(b)
+  return btoa(result)
+}
+
+export function eligibleMetric(metric, columns, selectedAttributes = Object.keys(columns)) {
+  if (metric?.type !== 'simple' || !['sum', 'count'].includes(metric.agg) ||
+      typeof metric.expr !== 'string' || !ID.test(metric.expr) || !selectedAttributes.includes(metric.expr) ||
+      ['filter', 'offset_window', 'offset_to_grain', 'non_additive_dimension'].some(key => metric[key] != null)) return false
+  return metric.agg !== 'sum' || ['numeric', 'integer', 'bigint'].includes(String(columns[metric.expr]?.data_type || '').toLowerCase())
+}
+
+export function discoverModels(files) {
+  const seen = new Set()
+  return files.flatMap(({ path, text }) => {
+    const doc = yaml.load(text)
+    return (doc?.models || []).flatMap(node => {
+      if (!node?.semantic_model?.enabled || !node.semantic_model.name) return []
+      const meta = node?.config?.meta || {}
+      if (meta.uses || meta.include || meta.semantic_inheritance) return [] // Not native compiled output.
+      const name = node.semantic_model.name
+      if (seen.has(name)) throw Error('Duplicate semantic model: ' + name)
+      seen.add(name)
+      const columns = Object.fromEntries((node.columns || []).map(col => [col.name, col]))
+      const metrics = (node.metrics || []).filter(metric => eligibleMetric(metric, columns))
+      return [{
+        semantic_model: name, source_model: node.name, owner: node?.config?.group || '',
+        path, attributes: Object.values(columns), metrics,
+        source_team: name.startsWith('team_a_') ? 'TEAM_A' : name.startsWith('team_c_') ? 'TEAM_C' : name.toUpperCase(),
+      }]
+    })
+  })
+}
+
+export async function loadComposition({ token = '', fetchImpl = fetch, repo = MODELS_REPO, ref = FALLBACK } = {}) {
+  const tree = await github('/repos/' + repo + '/git/trees/' + encodeURIComponent(ref) + '?recursive=1', token, fetchImpl)
+  if (tree.truncated) throw Error('Repository tree is truncated; cannot safely discover all semantic models.')
+  const paths = (tree.tree || []).filter(entry => entry.type === 'blob' &&
+    /^models\/semantic_models\/.+\.ya?ml$/.test(entry.path)).map(entry => entry.path)
+  if (paths.length > 250) throw Error('Too many semantic YAML files to load safely.')
+  const documents = await Promise.all(paths.map(async path => {
+    const file = await github('/repos/' + repo + '/contents/' + path + '?ref=' + encodeURIComponent(ref), token, fetchImpl)
+    return { path, text: decodeBase64(file.content) }
+  }))
+  const selectionFile = await github('/repos/' + COMPOSITION_REPO + '/contents/' + COMPOSITION_PATH + '?ref=main', token, fetchImpl)
+  return { models: discoverModels(documents), selection: yaml.load(decodeBase64(selectionFile.content)),
+    governanceSha: selectionFile.sha, sourceRef: ref, sourceRepo: repo }
+}
+
+export function validateComposition(selection, models) {
+  const errors = []
+  if (selection?.name !== 'cdo_enterprise_positions' || selection?.contract?.name !== 'cdo.position' ||
+      selection?.contract?.version !== 1) errors.push('Unsupported enterprise Position contract.')
+  if (!selection?.sources?.length) errors.push('Select at least one source semantic model.')
+  const byName = new Map(models.map(model => [model.semantic_model, model]))
+  const selectedNames = new Set(), teamNames = new Set(), metricNames = new Set()
+  for (const src of selection?.sources || []) {
+    const model = byName.get(src.semantic_model)
+    if (!model) { errors.push('Unknown or uncompiled semantic model: ' + src.semantic_model); continue }
+    if (!ID.test(src.source_team || '')) errors.push('Invalid source-team label for ' + src.semantic_model)
+    if (selectedNames.has(src.semantic_model)) errors.push('Duplicate model: ' + src.semantic_model)
+    if (teamNames.has(src.source_team)) errors.push('Source-team labels must be unique: ' + src.source_team)
+    selectedNames.add(src.semantic_model); teamNames.add(src.source_team)
+    const attrs = src.include?.attributes || [], metrics = src.include?.metrics || []
+    if (new Set(attrs).size !== attrs.length || new Set(metrics).size !== metrics.length) errors.push('Duplicate attributes or metrics in ' + src.semantic_model)
+    for (const core of CORE_ATTRIBUTES) if (!attrs.includes(core)) errors.push(src.semantic_model + ' must include ' + core)
+    const columns = Object.fromEntries(model.attributes.map(col => [col.name, col]))
+    for (const attr of attrs) if (!columns[attr]) errors.push(src.semantic_model + ': unknown attribute ' + attr)
+    for (const metric of metrics) {
+      const definition = model.metrics.find(m => m.name === metric)
+      if (!definition || !eligibleMetric(definition, columns, attrs)) errors.push(src.semantic_model + ': unavailable metric or required field excluded: ' + metric)
+      if (metricNames.has(metric)) errors.push('Metric identifier selected from multiple models: ' + metric)
+      metricNames.add(metric)
+    }
+  }
+  const enterprise = selection?.enterprise_metrics || []
+  for (const metric of enterprise) if (!ENTERPRISE_METRICS.includes(metric)) errors.push('Unsupported enterprise metric: ' + metric)
+  if (!enterprise.length && !metricNames.size) errors.push('Select at least one source or enterprise metric.')
+  return errors
+}
+
+export function selectionYaml(selection) {
+  return yaml.dump(selection, { noRefs: true, lineWidth: 100, sortKeys: false })
+}
+
+export async function publishCompositionPR({ selection, models, token, fetchImpl = fetch }) {
+  const errors = validateComposition(selection, models)
+  if (errors.length) throw Error(errors.join('\n'))
+  if (!token?.trim()) throw Error('Enter your GitHub token to create a governance PR.')
+  const request = (path, options) => github(path, token, fetchImpl, options)
+  const base = await request('/repos/' + COMPOSITION_REPO + '/git/ref/heads/main')
+  const existing = await request('/repos/' + COMPOSITION_REPO + '/contents/' + COMPOSITION_PATH + '?ref=main')
+  const branch = 'composition/position-' + Date.now().toString(36)
+  await request('/repos/' + COMPOSITION_REPO + '/git/refs', {
+    method: 'POST', body: JSON.stringify({ ref: 'refs/heads/' + branch, sha: base.object.sha }),
+  })
+  await request('/repos/' + COMPOSITION_REPO + '/contents/' + COMPOSITION_PATH, {
+    method: 'PUT', body: JSON.stringify({
+      message: 'feat(composition): propose reviewed enterprise Position selection',
+      content: encodeBase64(selectionYaml(selection)), sha: existing.sha, branch,
+    }),
+  })
+  const pr = await request('/repos/' + COMPOSITION_REPO + '/pulls', {
+    method: 'POST', body: JSON.stringify({
+      title: 'CDO composition: enterprise Position source and metric selection',
+      head: branch, base: 'main',
+      body: 'CDO-selected Position semantic implementations, attributes and metrics from the Contract Designer portal.\n\nReview governance composition tests before merge. Production release workflows pin a reviewed governance commit and must explicitly advance that pin after approval.',
+    }),
+  })
+  return { url: pr.html_url, number: pr.number }
+}
