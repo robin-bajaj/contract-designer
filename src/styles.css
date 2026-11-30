@@ -409,3 +409,20 @@
 /* Child contract YAML paths use the same secondary-label styling as details. */
 .editor-split-layout .contract-yaml-key{display:inline-block;margin-left:8px;font-size:11px;font-weight:500;color:#70867a;vertical-align:baseline}
 .editor-split-layout .form-grid label>small{font-size:11px;font-weight:500;color:#70867a;overflow-wrap:anywhere}
+
+/* Child contracts share the standalone table appearance but only include checkboxes are editable. */
+.editor-split-layout .inherited-definition-table table{width:100%;min-width:0;table-layout:fixed}
+.editor-split-layout .inherited-definition-table th{white-space:normal;overflow-wrap:anywhere}
+.editor-split-layout .inherited-definition-table th:first-child,
+.editor-split-layout .inherited-definition-table td:first-child{width:65px;text-align:center}
+.editor-split-layout .inherited-definition-table td:first-child input[type="checkbox"]{width:16px;height:16px;min-width:16px;accent-color:#00a45e;cursor:pointer}
+.editor-split-layout .inherited-definition-table td:not(:first-child) input[readonly],
+.editor-split-layout .full-field input[readonly]{background:#f7faf8;color:#415c4c;cursor:default}
+.editor-split-layout .inherited-definition-table td:not(:first-child) input{min-width:0;width:100%;text-overflow:ellipsis}
+.editor-split-layout .inherited-metric-table{overflow-x:auto}
+.editor-split-layout .inherited-metric-table table{min-width:780px}
+.editor-split-layout .inherited-metric-table th:nth-child(2){width:19%}
+.editor-split-layout .inherited-metric-table th:nth-child(3){width:11%}
+.editor-split-layout .inherited-metric-table th:nth-child(4){width:22%}
+.editor-split-layout .inherited-metric-table th:nth-child(5){width:22%}
+.editor-split-layout .inherited-metric-table th:nth-child(6){width:18%}
