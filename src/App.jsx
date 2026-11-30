@@ -197,7 +197,7 @@ function App() {
           validation={validation} setValidation={setValidation} setNotice={setNotice}
           showYaml={showYaml} setShowYaml={setShowYaml} yamlRef={yamlRef}
           onBack={() => { setView('canvas'); setValidation(null) }}
-          update={update} updateField={updateField} updateItem={updateItem} onReplaceContract={replaceContract} onYamlIssueChange={setYamlEditorIssue}
+          update={update} updateField={updateField} updateItem={updateItem} onReplaceContract={replaceContract} onYamlIssueChange={setYamlEditorIssue} onConnectGitHub={() => { setSourceOpen(true); setSidebarCollapsed(false); setNotice('Connect a GitHub token with Contents and Pull requests write access in the repository settings.')}}
           githubToken={githubToken} setGithubToken={setGithubToken}
           publishing={publishing} publish={publish} publishedPR={publishedPR}
         /> : <p>Choose a contract to edit.</p>}

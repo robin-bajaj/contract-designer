@@ -20,7 +20,7 @@ const download = (name, text, mime = 'text/yaml') => {
 export default function ContractEditor({
   active, contracts, selectedYaml, validation, setValidation, setNotice,
   showYaml, setShowYaml, yamlRef, onBack, update, updateField, updateItem, onReplaceContract, onYamlIssueChange,
-  githubToken, setGithubToken, publishing, publish, publishedPR,
+  githubToken, setGithubToken, publishing, publish, publishedPR, onConnectGitHub,
 }) {
   const currentIssues = validateContract(active, contracts)
   const parent = active.uses
@@ -56,7 +56,7 @@ export default function ContractEditor({
   return <>
           <div className="editor-actions"><button className="outline" onClick={onBack}><ArrowLeft size={16}/> Back to Contracts</button><div className="head-actions"><button className="outline" onClick={() => {setShowYaml(true); window.requestAnimationFrame(() => { const preview = yamlRef.current; if (preview && window.getComputedStyle(preview.parentElement).display !== 'grid') preview.scrollIntoView({behavior:'smooth',block:'start'}) })}}><Code2 size={16}/>View YAML</button><button className="primary" onClick={() => { const errors = yamlIssue ? [yamlIssue] : validateContract(active, contracts);setValidation(errors);setNotice(errors.length ? 'Please resolve validation issues before exporting.' : 'Local structural checks passed. CI remains the authoritative contract validator.') }}><CheckCircle2 size={16}/> Validate</button><button className="primary" onClick={() => { if(yamlIssue || currentIssues.length) {setValidation(yamlIssue ? [yamlIssue] : currentIssues);setNotice('Resolve YAML or validation issues before exporting.');return} download(contractFilename(active), selectedYaml); setNotice('YAML exported. Submit it through a GitHub PR for authoritative validation.')}}><Download size={16}/> Export YAML</button></div></div>
           <PublishPanel contract={active} token={githubToken} onTokenChange={setGithubToken} onPublish={publish}
-            isPublishing={publishing} pullRequest={publishedPR}/>
+            isPublishing={publishing} pullRequest={publishedPR} onConnectGitHub={onConnectGitHub}/>
           <div className={`editor-split-layout ${showYaml ? 'has-yaml' : ''}`}>
           <div className="editor-panel">
             <div className="editor-intro"><span className="eyebrow">{active.uses ? 'CHILD CONTRACT' : 'STANDALONE CONTRACT'}</span><p>{active.uses ? 'Select definitions to inherit from a versioned parent contract' : 'Define reusable enterprise business attributes and governed metrics'}</p></div>
@@ -76,29 +76,28 @@ export default function ContractEditor({
               <div className="table-scroll"><table><thead><tr><th>Attribute Name</th><th>Data Type</th><th>Description</th><th>Action</th></tr></thead><tbody>{active.attributes.map((a,i) => <tr key={i}><td><input value={a.name} onChange={e=>updateItem('attributes',i,'name',e.target.value)}/></td><td><select value={a.data_type} onChange={e=>updateItem('attributes',i,'data_type',e.target.value)}>{!DATA_TYPES.includes(a.data_type) && <option value={a.data_type}>{a.data_type} (imported)</option>}{DATA_TYPES.map(t=><option key={t} value={t}>{t}</option>)}</select></td><td><input value={a.description || ''} onChange={e=>updateItem('attributes',i,'description',e.target.value)}/></td><td><button className="remove" title={`Delete attribute ${a.name}`} aria-label={`Delete attribute ${a.name}`} onClick={() => update(c => ({...c,attributes:c.attributes.filter((_,j)=>j!==i)}))}><Trash2 size={15}/></button></td></tr>)}</tbody></table></div><button className="primary add-button" onClick={() => update(c => ({...c,attributes:[...c.attributes,{name:'new_attribute',data_type:'text',description:''}]}))}><Plus size={17}/> Add Attribute</button>
               <h3 className="section-title">Metrics</h3><p className="muted">Simple metrics aggregate an attribute; derived metrics combine existing simple metrics using an expression.</p>
               <div className="table-scroll metric-table"><table><thead><tr><th>Metric Name</th><th>Type</th><th>Expression / attribute</th><th>Aggregation / inputs</th><th>Description</th><th>Action</th></tr></thead><tbody>{metrics.map((m,i)=><tr key={i}>
-                <td><input aria-label={`Metric ${i+1} name`} value={m.name} onChange={e=>updateItem('metrics',i,'name',e.target.value)}/></td>
-                <td><select aria-label={`Metric ${i+1} type`} value={m.type||'simple'} onChange={e=>update(c => ({...c,metrics:c.metrics.map((x,j) => j === i ? (e.target.value === 'derived' ? {...x,type:'derived',expr:'',input_metrics:[],agg:undefined,fill_nulls_with:undefined} : {...x,type:'simple',expr:c.attributes[0]?.name || '',agg:'sum',input_metrics:undefined}) : x)}))}>
+                <td data-label="Metric"><input aria-label={`Metric ${i+1} name`} value={m.name} onChange={e=>updateItem('metrics',i,'name',e.target.value)}/></td>
+                <td data-label="Type"><select aria-label={`Metric ${i+1} type`} value={m.type||'simple'} onChange={e=>update(c => ({...c,metrics:c.metrics.map((x,j) => j === i ? (e.target.value === 'derived' ? {...x,type:'derived',expr:'',input_metrics:[],agg:undefined,fill_nulls_with:undefined} : {...x,type:'simple',expr:c.attributes[0]?.name || '',agg:'sum',input_metrics:undefined}) : x)}))}>
                   {!METRIC_TYPES.includes(m.type) && m.type && <option value={m.type}>{m.type} (imported)</option>}
                   {METRIC_TYPES.map(type=><option key={type} value={type}>{type}</option>)}</select></td>
-                <td>{m.type === 'derived' ? <div className="derived-metric-fields">
-                  <input aria-label={`Metric ${i+1} derived expression`} value={m.expr || ''} placeholder="revenue - cost" onChange={e=>updateItem('metrics',i,'expr',e.target.value)}/>
-                  <small>Use the selected input metric names in this expression.</small>
+                <td data-label="Expression / attribute">{m.type === 'derived' ? <div className="derived-metric-fields">
+                  <input aria-label={`Metric ${i+1} derived expression`} value={m.expr || ''} placeholder="metric_a - metric_b" onChange={e=>updateItem('metrics',i,'expr',e.target.value)}/>
+                  <select aria-label={`Metric ${i+1} insert input metric`} value="" onChange={e=>{ const name=e.target.value; if(!name) return; update(c=>({...c,metrics:c.metrics.map((item,j)=> j===i ? {...item,expr:item.expr ? item.expr + ' ' + name : name,input_metrics:(item.input_metrics||[]).some(ref=>ref.name===name) ? item.input_metrics : [...(item.input_metrics||[]),{name}]} : item)})) }}>
+                    <option value="">Insert metric into formula...</option>
+                    {metrics.filter(x=>x.type !== 'derived' && x.name !== m.name).map(x=><option key={x.name} value={x.name}>{x.name}</option>)}
+                  </select>
                   </div> : <select aria-label={`Metric ${i+1} expression`} value={m.expr||''} onChange={e=>updateItem('metrics',i,'expr',e.target.value)}>
                   <option value="">Select attribute</option>
                   {m.expr && !active.attributes.some(a=>a.name===m.expr) && <option value={m.expr}>{m.expr} (imported)</option>}
                   {active.attributes.map(a=><option key={a.name} value={a.name}>{a.name}</option>)}</select>}</td>
-                <td>{m.type === 'derived' ? <div className="derived-metric-fields">
-                  <label>Input metrics
-                  <select aria-label={`Metric ${i+1} add input metric`} value="" onChange={e=>{ if (!e.target.value) return; update(c => ({...c,metrics:c.metrics.map((x,j) => j===i ? {...x,input_metrics:[...(x.input_metrics||[]),{name:e.target.value}]} : x)})) }}>
-                    <option value="">Add metric...</option>
-                    {metrics.filter(x=>x.type !== 'derived' && x.name !== m.name && !(m.input_metrics||[]).some(y=>y.name===x.name)).map(x=><option key={x.name} value={x.name}>{x.name}</option>)}
-                  </select></label>
-                  <div className="derived-input-chips">{(m.input_metrics||[]).map(x=><button key={x.name} type="button" title={`Remove ${x.name}`} onClick={()=>update(c=>({...c,metrics:c.metrics.map((item,j)=>j===i?{...item,input_metrics:item.input_metrics.filter(y=>y.name!==x.name)}:item)}))}>{x.name} ×</button>)}</div>
+                <td data-label="Aggregation / inputs">{m.type === 'derived' ? <div className="derived-metric-inputs">
+                  {(m.input_metrics||[]).length ? (m.input_metrics||[]).map(x=><button key={x.name} type="button" title={`Remove ${x.name} from inputs`} onClick={()=>update(c=>({...c,metrics:c.metrics.map((item,j)=>j===i?{...item,input_metrics:(item.input_metrics||[]).filter(y=>y.name!==x.name)}:item)}))}>{x.name} ×</button>) :
+                    <span className="derived-input-empty">Select metrics from the formula dropdown</span>}
                 </div> : <select aria-label={`Metric ${i+1} aggregation`} value={m.agg||'sum'} onChange={e=>updateItem('metrics',i,'agg',e.target.value)}>
                   {!SIMPLE_AGGREGATIONS.includes(m.agg) && m.agg && <option value={m.agg}>{m.agg} (imported)</option>}
                   {SIMPLE_AGGREGATIONS.map(agg=><option key={agg} value={agg}>{agg}</option>)}</select>}</td>
-                <td><input aria-label={`Metric ${i+1} description`} value={m.description||''} onChange={e=>updateItem('metrics',i,'description',e.target.value)} placeholder="Business meaning"/></td>
-                <td><button className="remove" title={`Delete metric ${m.name}`} aria-label={`Delete metric ${m.name}`} onClick={()=>update(c=>({...c,metrics:c.metrics.filter((_,j)=>j!==i)}))}><Trash2 size={15}/></button></td>
+                <td data-label="Description"><input aria-label={`Metric ${i+1} description`} value={m.description||''} onChange={e=>updateItem('metrics',i,'description',e.target.value)} placeholder="Business meaning"/></td>
+                <td data-label="Action"><button className="remove" title={`Delete metric ${m.name}`} aria-label={`Delete metric ${m.name}`} onClick={()=>update(c=>({...c,metrics:c.metrics.filter((_,j)=>j!==i)}))}><Trash2 size={15}/></button></td>
               </tr>)}</tbody></table></div>
               <button className="primary add-button" onClick={()=>update(c=>({...c,metrics:[...c.metrics,{name:'new_metric',type:'simple',agg:'sum',expr:c.attributes[0]?.name||'',description:''}]}))}><Plus size={17}/> Add Metric</button>
             </>}

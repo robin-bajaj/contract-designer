@@ -21,8 +21,8 @@ export default function ContractExplorer({ contracts, search, activeId, onOpen, 
     const expanded = searching || !collapsed[contract.id]
     return <React.Fragment key={contract.id}>
       <div className={`nav-item tree-item ${activeId === contract.id ? 'selected' : ''}`} style={{ '--tree-depth': depth }}>
-        <button type="button" className="tree-chevron" aria-label={`${expanded ? 'Collapse' : 'Expand'} ${contract.name}`} aria-expanded={expanded} disabled={!hasChildren} onClick={() => setCollapsed(current => ({...current, [contract.id]: !current[contract.id]}))}>
-          {hasChildren ? expanded ? <ChevronDown size={15}/> : <ChevronRight size={15}/> : <span className="tree-dot"/>}
+        <button type="button" className="tree-chevron" aria-label={hasChildren ? `${expanded ? 'Collapse' : 'Expand'} ${contract.name}` : undefined} aria-expanded={hasChildren ? expanded : undefined} disabled={!hasChildren} onClick={() => setCollapsed(current => ({...current, [contract.id]: !current[contract.id]}))}>
+          {hasChildren ? expanded ? <ChevronDown size={15}/> : <ChevronRight size={15}/> : null}
         </button>
         <button type="button" className="nav-link" title={`${contract.name} v${contract.version} · double-click or right-click for options`}
           onDoubleClick={event => {event.preventDefault();setMenuId(contract.id)}}
