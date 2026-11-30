@@ -28,12 +28,17 @@ test('sticky desktop panel scrolls YAML independently, and narrow workspace stac
   assert.match(css,/\.main-content\{container-type:inline-size\}/)
 })
 
-test('View YAML does not scroll page when preview is visible side by side',()=>{
-  assert.match(editor,/getComputedStyle\(preview\.parentElement\)\.display !== 'grid'/)
-  assert.match(editor,/scrollIntoView\(\{behavior:'smooth',block:'start'\}\)/)
+test('CDO editor consolidates YAML actions in preview header',()=>{
+  assert.match(editor,/className="editor-actions"><button className="outline" onClick=\{onBack\}/)
+  assert.doesNotMatch(editor,/>View YAML<\/button>/)
+  assert.doesNotMatch(editor,/> Export YAML<\/button>/)
   assert.match(editor,/aria-label="Hide YAML preview"/)
+  assert.match(editor,/ClipboardCopy size=\{15\}/)
+  assert.match(editor,/Export Contract YAML/)
   assert.match(editor,/Copy YAML/)
-  assert.match(editor,/Download \.yml/)
+  assert.match(editor,/copyState === 'copied' \? 'Copied!' /)
+  assert.match(editor,/navigator.clipboard.writeText\(yamlText\)/)
+  assert.match(css,/@keyframes yaml-copy-pop/)
 })
 
 test('CDO authoring form uses compact controls without affecting the canvas',()=>{
