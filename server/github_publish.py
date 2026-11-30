@@ -196,22 +196,6 @@ def publish(draft: dict, authored_yaml: str, *, expected_revision: str, expected
             return False
         return (current.get("commit") or {}).get("sha") == new_sha
 
-    def existing_pr():
-        # GitHub can create the PR but return HTTP 500 or time out.
-        # Recover only a PR targeting this base with the expected commit.
-        endpoint = "/pulls?state=open&head=" + quote(owner + ":" + feature, safe="")
-        try:
-            found = call("Look up existing pull request", endpoint)
-        except team_portal.PortalError:
-            return None
-        if not isinstance(found, list):
-            return None
-        for candidate in found:
-            if ((candidate.get("head") or {}).get("sha") == new_sha
-                    and (candidate.get("base") or {}).get("ref") == base_branch):
-                return candidate
-        return None
-
     if existing_feature is None:
         try:
             call("Create Git feature branch", "/git/refs", method="POST", data={
