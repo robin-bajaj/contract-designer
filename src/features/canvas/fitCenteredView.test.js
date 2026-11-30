@@ -13,7 +13,7 @@ test('fits wide graph and centers every contract within canvas margins', () => {
 
 test('small graph opens at 100% with center alignment', () => {
   assert.deepEqual(fitCenteredView({ a: {x: 100, y: 100} }, 800, 600, 200, 150),
-    { scale: 1, x: 200, y: 175 })
+    { scale: 1, x: 200, y: 125 })
 })
 
 test('zero-sized canvas is not positioned prematurely', () => {
