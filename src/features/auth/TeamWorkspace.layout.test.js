@@ -23,14 +23,15 @@ test('Team A, Team C, and registered teams share the same CDO-style sidebar fram
   assert.match(css, /\.team-workspace-shell\{/)
 })
 
-test('sidebar consistently exposes project, semantic YAML, connections, collapse, and model creation', () => {
+test('sidebar keeps the project explorer and connection action without duplicate semantic model list', () => {
   assert.match(frame, /Connected dbt Project/)
-  assert.match(frame, /Semantic Models/)
+  assert.doesNotMatch(frame, /Semantic Models/)
   assert.match(frame, /<ProjectFileTree paths=\{files\} activePath=\{openedPath\}/)
   assert.match(frame, /onClick=\{onManageConnections\}/)
-  assert.match(frame, /onClick=\{onCreateModel\}/)
+  assert.match(frame, /onClick=\{onShowProject\}/)
+  assert.match(team, /onShowProject=\{\(\) =>/)
   assert.match(frame, /aria-label=\{collapsed \? 'Expand team sidebar'/)
-  assert.match(frame, /semanticFiles\.map\(path =>/)
+  assert.doesNotMatch(frame, /semanticFiles\.map\(path =>/)
   assert.match(tree, /aria-current=\{activePath === file\.path \? "page"/)
   assert.match(css, /dbt-tree-file\.selected/)
 })
