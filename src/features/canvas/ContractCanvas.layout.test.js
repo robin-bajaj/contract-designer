@@ -8,12 +8,12 @@ const canvas=read('./ContractCanvas.jsx')
 const app=read('../../App.jsx')
 const css=read('../../styles.css')
 
-test('canvas defaults to 100 percent and one center control does not move cards',()=>{
+test('canvas fits graph and one center control does not move cards',()=>{
   assert.match(canvas,/const \[view, setView\] = useState\(\{ x: 0, y: 0, scale: 1 \}\)/)
-  assert.match(canvas,/useLayoutEffect\(\(\) => \{\s*manuallyPositioned\.current = false\s*centerAtRef\.current\(1\)/)
-  assert.match(canvas,/onClick=\{\(\) => \{ manuallyPositioned\.current = false; centerAt\(1\) \}\}/)
+  assert.match(canvas,/useLayoutEffect\(\(\) => \{\s*manuallyPositioned\.current = false\s*centerAtRef\.current\(\)/)
+  assert.match(canvas,/onClick=\{\(\) => \{ manuallyPositioned\.current = false; centerAt\(\) \}\}/)
   assert.doesNotMatch(canvas,/onClick=\{fit\}|onClick=\{restoreLayout\}|onClick=\{resetZoom\}/)
-  assert.match(canvas,/aria-label="Center canvas at 100%"/)
+  assert.match(canvas,/aria-label="Fit and center canvas"/)
 })
 
 test('toolbar retains only minus, plus and one center control',()=>{
@@ -33,7 +33,7 @@ test('toolbar help appears immediately on hover and focus',()=>{
   for(const hint of [
     'Zoom out · reduce scale',
     'Zoom in · increase scale',
-    'Center canvas at 100% · preserves card positions',
+    'Fit and center all contracts · preserves card positions',
     'Current zoom level',
   ]) assert.ok(canvas.includes(`data-tooltip="${hint}"`), `Missing tooltip: ${hint}`)
   assert.match(css,/\.canvas-toolbar \[data-tooltip\]:hover::after/)
