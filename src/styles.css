@@ -299,3 +299,27 @@
   .sidebar{padding:14px}
   .sidebar-tree-region{max-height:280px}
 }
+
+
+/* Central CDO navigation: graph and enterprise composition are peer workspaces. */
+.cdo-workspace-tabs{display:flex;gap:5px;align-items:center;padding:5px;margin-bottom:18px;background:#eaf0eb;border:1px solid #dfe9e1;border-radius:9px;width:max-content;max-width:100%;flex-wrap:wrap}
+.cdo-workspace-tabs button{display:inline-flex;align-items:center;gap:8px;border:1px solid transparent;border-radius:7px;background:transparent;padding:9px 13px;font-size:12px;font-weight:650;color:#526e5e}
+.cdo-workspace-tabs button:hover{color:#137f50;background:#f4faf5}
+.cdo-workspace-tabs button.active{background:white;color:#087c4a;border-color:#d7e6da;box-shadow:0 1px 4px #193b2410}
+.sidebar-source-selector{margin:0 1px 12px}
+.sidebar-source-trigger{display:flex;align-items:center;gap:8px;width:100%;padding:9px;border:1px solid #e1ebe3;border-radius:7px;background:#f8faf8;color:#577665;text-align:left;min-width:0}
+.sidebar-source-trigger:hover,.sidebar-source-trigger:focus-visible{background:#edf7f0;border-color:#c8dfcf;outline:2px solid #cfebd9;outline-offset:1px}
+.sidebar-source-trigger>svg:last-child{flex-shrink:0;margin-left:auto}
+.sidebar-source-details{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.sidebar-source-details strong{font-size:10px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#345c43}
+.sidebar-source-details small{font-size:10px;color:#809387}
+.sidebar-source-form{display:flex;flex-direction:column;gap:9px;padding:11px 10px;margin-top:6px;background:#fff;border:1px solid #dfebe2;border-radius:8px}
+.sidebar-source-form label{font-size:10px;font-weight:650;display:flex;flex-direction:column;gap:4px;color:#4b6b55}
+.sidebar-source-form input{width:100%;min-width:0;padding:8px;border:1px solid #d1e0d5;border-radius:5px;font-size:11px;color:#253a2d}
+.sidebar-source-form input:focus{border-color:#1f9d64;outline:2px solid #d3efdf}
+.sidebar-source-form button{border:0;background:#008f55;color:white;border-radius:5px;padding:8px;font-size:11px;font-weight:700}
+.sidebar-source-form button:disabled{opacity:.5}
+.sidebar-source-form small{font-size:10px;line-height:1.5;color:#75877e}
+.sidebar-icon-action{position:relative}
+.sidebar-icon-action[data-tooltip]:hover::after,.sidebar-icon-action[data-tooltip]:focus-visible::after{content:attr(data-tooltip);position:absolute;right:0;top:calc(100% + 7px);z-index:40;min-width:180px;max-width:250px;width:max-content;background:#253d30;color:#fff;font-size:10px;font-weight:500;padding:7px 9px;border-radius:5px;box-shadow:0 6px 18px #0002;pointer-events:none}
+@media(max-width:550px){.cdo-workspace-tabs{width:100%}.cdo-workspace-tabs button{flex:1;justify-content:center;font-size:11px}}
