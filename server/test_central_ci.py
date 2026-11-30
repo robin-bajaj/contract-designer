@@ -32,7 +32,7 @@ class CentralValidationTests(unittest.TestCase):
             sql.write_text("select 1 as id")
             model_yml = project / "models/semantic_models/team_risk/risk.yml"
             model_yml.parent.mkdir(parents=True)
-            model_yml.write_text("version: 2\\nmodels:\\n  - name: stg_risk_demo\\n")
+            model_yml.write_text("version: 2\nmodels:\n  - name: stg_risk_demo\n")
             found = central_ci.changed_model_selectors(project, [
                 "models/staging/team_risk/stg_risk_demo.sql",
                 "models/semantic_models/team_risk/risk.yml",
@@ -88,7 +88,7 @@ class CentralValidationTests(unittest.TestCase):
         def snapshot(role, project, *, commit_sha):
             (project / "models/staging/team_risk").mkdir(parents=True)
             (project / "models/staging/team_risk/stg_risk_demo.sql").write_text("select 1 as id")
-            (project / "dbt_project.yml").write_text("name: test\\n")
+            (project / "dbt_project.yml").write_text("name: test\n")
             return {"revision": commit_sha}
         def runner(step, argv, cwd, env=None, timeout=90):
             commands.append((step,argv))
