@@ -17,6 +17,7 @@ function readPositions() {
 export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, onCreateChild }) {
   const viewport = useRef(null)
   const interaction = useRef(null)
+  const manuallyPositioned = useRef(false)
   const cardRefs = useRef(new Map())
   const [edgePaths, setEdgePaths] = useState([])
   const [overrides, setOverrides] = useState(readPositions)
@@ -67,6 +68,7 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
   const centerAt = useCallback((scale = 1) => {
     if (!viewport.current) return
     const { width, height } = viewport.current.getBoundingClientRect()
+    if (width <= 0 || height <= 0) return // Wait until the canvas has a real size.
     const pts = Object.values(positions)
     if (!pts.length) { setView({ x: 0, y: 0, scale }); return }
     const left = Math.min(...pts.map(p => p.x))
@@ -79,16 +81,32 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
       scale,
     })
   }, [positions])
-  // Default to true 100% zoom, centered on the graph, rather than auto-fit.
-  // The single center control returns to this scale without changing any card position.
+  // Center at 100% before first paint whenever the canvas opens or the
+  // loaded contract set changes. ResizeObserver handles initial flex layout,
+  // font/layout shifts and sidebar resizing without stealing manually panned views.
   const ids = contracts.map(c => c.id).join('|')
-  useEffect(() => { centerAt(1) }, [ids]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    manuallyPositioned.current = false
+    centerAt(1)
+  }, [ids, centerAt])
+  useEffect(() => {
+    const element = viewport.current
+    if (!element || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      if (!manuallyPositioned.current) centerAt(1)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [centerAt])
 
-  const zoomAt = (scaleFactor, x, y) => setView(v => {
+  const zoomAt = (scaleFactor, x, y) => {
+    manuallyPositioned.current = true
+    setView(v => {
     const scale = clamp(v.scale * scaleFactor, MIN_SCALE, MAX_SCALE)
     const ratio = scale / v.scale
     return { scale, x: x - (x - v.x) * ratio, y: y - (y - v.y) * ratio }
-  })
+    })
+  }
   const showMenu = (kind, contract, clientX, clientY) => {
     const bounds = viewport.current?.getBoundingClientRect()
     if (!bounds) return
@@ -96,6 +114,7 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
   }
   const start = (event, kind, id = null) => {
     if (event.button !== 0 || !viewport.current) return
+    manuallyPositioned.current = true
     if (kind === 'node') event.stopPropagation()
     setContextMenu(null)
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -164,6 +183,7 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
     if (!element) return
     const wheel = event => {
       event.preventDefault()
+      manuallyPositioned.current = true
       const box = element.getBoundingClientRect()
       setView(v => {
         const scale = clamp(v.scale * (event.deltaY < 0 ? 1.08 : 1 / 1.08), MIN_SCALE, MAX_SCALE)
@@ -181,7 +201,7 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
       <button type="button" data-tooltip="Zoom out · reduce scale" aria-label="Zoom out" onClick={() => zoomAt(1 / 1.2, (viewport.current?.clientWidth || 800) / 2, (viewport.current?.clientHeight || 550) / 2)}><Minus size={17}/></button>
       <span className="zoom-level" data-tooltip="Current zoom level" tabIndex={0} aria-label={`Canvas zoom ${Math.round(view.scale * 100)} percent`}>{Math.round(view.scale * 100)}%</span>
       <button type="button" data-tooltip="Zoom in · increase scale" aria-label="Zoom in" onClick={() => zoomAt(1.2, (viewport.current?.clientWidth || 800) / 2, (viewport.current?.clientHeight || 550) / 2)}><Plus size={17}/></button>
-      <button type="button" data-tooltip="Center canvas at 100% · preserves card positions" aria-label="Center canvas at 100%" onClick={() => centerAt(1)}><Focus size={16}/></button>
+      <button type="button" data-tooltip="Center canvas at 100% · preserves card positions" aria-label="Center canvas at 100%" onClick={() => { manuallyPositioned.current = false; centerAt(1) }}><Focus size={16}/></button>
     </div>
     <div className="canvas-viewport" ref={viewport} onPointerDown={e => start(e, 'pan')} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onContextMenu={e => openContext(e, 'pan')} aria-label="Interactive contract lineage canvas" tabIndex={0} onKeyDown={e => openKeyboardContext(e, 'pan')}>
       <div className="canvas-world" style={{ width: bounds.width, height: bounds.height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
