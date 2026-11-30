@@ -21,8 +21,8 @@ export function toContractDocument(contract) {
         o.expr = x.expr || ''
         o.input_metrics = x.input_metrics || []
       } else {
-        o.agg = x.agg || 'sum'
         o.expr = x.expr || ''
+        o.agg = x.agg || 'sum'
         if (x.fill_nulls_with !== '' && x.fill_nulls_with !== undefined && x.fill_nulls_with !== null) o.fill_nulls_with = Number(x.fill_nulls_with)
       }
       return o
