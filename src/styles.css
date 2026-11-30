@@ -352,11 +352,11 @@
 /* Responsive metric editor: never force a horizontal scrollbar. */
 .editor-split-layout .metric-table{container-type:inline-size;overflow:visible}
 .editor-split-layout .metric-table table{width:100%;min-width:0;table-layout:fixed}
-.editor-split-layout .metric-table th:nth-child(1){width:21%}
+.editor-split-layout .metric-table th:nth-child(1){width:19%}
 .editor-split-layout .metric-table th:nth-child(2){width:12%}
-.editor-split-layout .metric-table th:nth-child(3){width:23%}
-.editor-split-layout .metric-table th:nth-child(4){width:20%}
-.editor-split-layout .metric-table th:nth-child(5){width:19%}
+.editor-split-layout .metric-table th:nth-child(3){width:22%}
+.editor-split-layout .metric-table th:nth-child(4){width:25%}
+.editor-split-layout .metric-table th:nth-child(5){width:17%}
 .editor-split-layout .metric-table th:nth-child(6){width:5%}
 .editor-split-layout .metric-table td{min-width:0;overflow-wrap:anywhere}
 .editor-split-layout .metric-table input,.editor-split-layout .metric-table select{min-width:0;width:100%;max-width:100%;font-size:11px;padding:5px}
