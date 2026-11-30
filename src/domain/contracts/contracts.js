@@ -22,7 +22,6 @@ export function toContractDocument(contract) {
       } else {
         o.expr = x.expr || ''
         o.agg = x.agg || 'sum'
-        if (x.fill_nulls_with !== '' && x.fill_nulls_with !== undefined && x.fill_nulls_with !== null) o.fill_nulls_with = Number(x.fill_nulls_with)
       }
       return o
     })
@@ -116,6 +115,6 @@ export function fromContractDocument(doc, existingId) {
     uses: doc.uses ? {...doc.uses} : null,
     include: doc.uses ? {attributes: [...doc.include.attributes],metrics: [...doc.include.metrics]} : null,
     attributes: doc.uses ? [] : doc.attributes.map(x => ({...x})),
-    metrics: doc.uses ? [] : doc.metrics.map(x => ({...x})),
+    metrics: doc.uses ? [] : doc.metrics.map(({ fill_nulls_with, ...metric }) => metric),
   }
 }
