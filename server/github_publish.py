@@ -4,6 +4,7 @@ No direct writes to main; uses the team-scoped token encrypted by project_connec
 Only new files in the connected team's staging/semantic folders are accepted.
 """
 from __future__ import annotations
+import base64
 import json
 import re
 import uuid
@@ -88,7 +89,15 @@ def publish(draft: dict, authored_yaml: str, *, expected_revision: str, expected
     if any(not path or any(part in ("", ".", "..") for part in path.split("/"))
            or len(path) > 250 for path in paths):
         raise team_portal.PortalError("Invalid model publication path", 422)
-    get = lambda endpoint: _request(repo, endpoint, token)
+    def call(step, endpoint, *, method="GET", data=None):
+        try:
+            return _request(repo, endpoint, token, method=method, data=data)
+        except team_portal.PortalError as exc:
+            raise team_portal.PortalError(
+                f"{step} failed: {exc}", exc.status
+            ) from exc
+
+    get = lambda endpoint: call("Read GitHub repository", endpoint)
     branch = get("/branches/" + quote(base_branch,safe=""))
     head = (branch.get("commit") or {}).get("sha")
     if not isinstance(head,str) or not _SHA.fullmatch(head):
@@ -112,34 +121,116 @@ def publish(draft: dict, authored_yaml: str, *, expected_revision: str, expected
         raise team_portal.PortalError(
             "Existing staging SQL is missing from the connected repository: " + sql_path, 409
         )
-    # Create a single commit with all model files; main is never changed.
-    new_tree = _request(repo,"/git/trees",token,method="POST",data={
-        "base_tree":tree_sha,
-        "tree":[{"path":path,"mode":"100644","type":"blob","content":content}
-                for path,content in paths.items()]
-    })
-    new_tree_sha=new_tree.get("sha")
-    if not isinstance(new_tree_sha,str) or not _SHA.fullmatch(new_tree_sha):
-        raise team_portal.PortalError("GitHub did not return a valid model Git tree", 502)
-    new_commit=_request(repo,"/git/commits",token,method="POST",data={
-        "message":f"Add {role} semantic model {draft['semanticName']}",
-        "tree":new_tree_sha,"parents":[head]
-    })
-    new_sha=new_commit.get("sha")
-    if not isinstance(new_sha,str) or not _SHA.fullmatch(new_sha):
-        raise team_portal.PortalError("GitHub did not return a valid model commit", 502)
-    feature=f"portal/{team}/{draft['semanticName']}-{draft['id'][:8]}"
-    _request(repo,"/git/refs",token,method="POST",data={
-        "ref":"refs/heads/"+feature,"sha":new_sha
-    })
-    pr=_request(repo,"/pulls",token,method="POST",data={
-        "title":f"{role}: add {draft['semanticName']} semantic model",
-        "head":feature,"base":base_branch,
-        "body":("Portal generated files (source revision: `"+head[:12]+"`).\n\n"
+    # Check whether a previous attempt already committed these exact files.
+    # A retry must never silently overwrite a different branch's content.
+    feature = f"portal/{team}/{draft['semanticName']}-{draft['id'][:8]}"
+    existing_feature = None
+    try:
+        existing_feature = get("/branches/" + quote(feature, safe=""))
+    except team_portal.PortalError as exc:
+        if exc.status != 404:
+            raise
+
+    def existing_pr_for(commit_sha):
+        endpoint = "/pulls?state=open&head=" + quote(repo.split("/", 1)[0] + ":" + feature, safe="")
+        found = call("Look up existing pull request", endpoint)
+        if not isinstance(found, list):
+            raise team_portal.PortalError("GitHub returned invalid pull request list", 502)
+        for candidate in found:
+            if ((candidate.get("head") or {}).get("sha") == commit_sha
+                    and (candidate.get("base") or {}).get("ref") == base_branch):
+                return candidate
+        return None
+
+    recovered_pr = None
+    if existing_feature is not None:
+        previous_sha = (existing_feature.get("commit") or {}).get("sha")
+        if not isinstance(previous_sha, str) or not _SHA.fullmatch(previous_sha):
+            raise team_portal.PortalError("Existing portal branch has an invalid commit", 409)
+        previous_commit = get("/git/commits/" + previous_sha)
+        parents = previous_commit.get("parents") or []
+        if not parents or parents[0].get("sha") != head:
+            raise team_portal.PortalError(
+                "Existing portal branch is based on another Git revision. Revalidate before retrying.", 409)
+        for path, expected_content in paths.items():
+            file_response = get(
+                "/contents/" + "/".join(quote(x, safe="") for x in path.split("/")) +
+                "?ref=" + quote(feature, safe="")
+            )
+            try:
+                actual = base64.b64decode(file_response["content"], validate=False).decode("utf-8")
+            except (KeyError, ValueError, UnicodeError) as exc:
+                raise team_portal.PortalError("Cannot verify existing portal branch content", 409) from exc
+            if actual != expected_content:
+                raise team_portal.PortalError(
+                    "Existing portal branch has different model contents; refusing to overwrite it.", 409)
+        recovered_pr = existing_pr_for(previous_sha)
+        if recovered_pr is not None:
+            return _publication_result(recovered_pr, repo, feature, base_branch, paths)
+        # The files and base SHA match. Skip re-creating the commit or branch.
+        new_sha = previous_sha
+    else:
+        # Create a single commit with all model files; main is never changed.
+        new_tree = call("Create Git tree", "/git/trees", method="POST", data={
+            "base_tree":tree_sha,
+            "tree":[{"path":path,"mode":"100644","type":"blob","content":content}
+                    for path,content in paths.items()]
+        })
+        new_tree_sha=new_tree.get("sha")
+        if not isinstance(new_tree_sha,str) or not _SHA.fullmatch(new_tree_sha):
+            raise team_portal.PortalError("GitHub did not return a valid model Git tree", 502)
+        new_commit=call("Create Git commit", "/git/commits", method="POST", data={
+            "message":f"Add {role} semantic model {draft['semanticName']}",
+            "tree":new_tree_sha,"parents":[head]
+        })
+        new_sha=new_commit.get("sha")
+        if not isinstance(new_sha,str) or not _SHA.fullmatch(new_sha):
+            raise team_portal.PortalError("GitHub did not return a valid model commit", 502)
+    owner = repo.split("/", 1)[0]
+    branch_endpoint = "/branches/" + quote(feature, safe="")
+
+    def existing_branch_matches():
+        try:
+            current = get(branch_endpoint)
+        except team_portal.PortalError:
+            return False
+        return (current.get("commit") or {}).get("sha") == new_sha
+
+    if existing_feature is None:
+        try:
+            call("Create Git feature branch", "/git/refs", method="POST", data={
+                "ref": "refs/heads/" + feature, "sha": new_sha
+            })
+        except team_portal.PortalError as exc:
+            if not existing_branch_matches():
+                raise team_portal.PortalError(
+                    f"{exc}. Check GitHub branches for {feature} before retrying.", exc.status
+                ) from exc
+
+    pr_data={
+        "title": f"{role}: add {draft['semanticName']} semantic model",
+        "head": feature, "base": base_branch,
+        "body": ("Portal generated files (source revision: `"+head[:12]+"`).\\n\\n"
                 "CDO compiler and dbt parse validation passed against the connected repository revision. "
-                "Review CI checks and CDO contract compliance before merging.\n\n"
-                "Files:\n" + "\n".join("- `"+path+"`" for path in paths))
-    })
+                "Review CI checks and CDO contract compliance before merging.\\n\\n"
+                "Files:\\n" + "\\n".join("- `"+path+"`" for path in paths))
+    }
+    try:
+        pr = call("Open GitHub pull request", "/pulls", method="POST", data=pr_data)
+    except team_portal.PortalError as exc:
+        try:
+            pr = existing_pr_for(new_sha)
+        except team_portal.PortalError:
+            pr = None
+        if pr is None:
+            raise team_portal.PortalError(
+                f"{exc}. Feature branch {feature} exists; retry after checking GitHub.",
+                exc.status
+            ) from exc
+    return _publication_result(pr, repo, feature, base_branch, paths)
+
+
+def _publication_result(pr: dict, repo: str, feature: str, base_branch: str, paths: dict) -> dict:
     url=pr.get("html_url")
     number=pr.get("number")
     if (not isinstance(url,str) or
