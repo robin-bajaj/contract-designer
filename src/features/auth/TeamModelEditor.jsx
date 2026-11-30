@@ -7,6 +7,7 @@ import {
 import { DATA_TYPES, SIMPLE_AGGREGATIONS } from '../../domain/contracts/dbtOptions.js'
 import { savePortalDraft, validatePortalDraft, publishPortalDraft, centralCIStatus } from '../../services/portal/teamPortalApi.js'
 import LiveStagingStatus from './LiveStagingStatus.jsx'
+import { importTeamModelYaml } from '../../domain/semantics/teamModelYamlImport.js'
 import './TeamModelEditor.css'
 
 const updateIndex=(items,index,patch)=>items.map((item,i)=>i===index?{...item,...patch}:item)
@@ -26,6 +27,8 @@ export default function TeamModelEditor({role,contracts,sourceModels,onBack,init
   const [error,setError]=useState('')
   const [validating,setValidating]=useState(false)
   const [validationResult,setValidationResult]=useState(null)
+  const [yamlText,setYamlText]=useState(null)
+  const [yamlError,setYamlError]=useState('')
   const [centralCI,setCentralCI]=useState(null)
   const [centralCIError,setCentralCIError]=useState('')
   const [loadingCentralCI,setLoadingCentralCI]=useState(false)
@@ -47,21 +50,35 @@ export default function TeamModelEditor({role,contracts,sourceModels,onBack,init
     catch{return ''}
   },[draft,role,contracts,sourceModels,issues])
 
-  const setField=(key,value)=>{setDraft(current=>({...current,[key]:value}));setError('');setResult(null);setValidationResult(null)}
+  const resetValidation=()=>{setError('');setResult(null);setValidationResult(null);setValidatedSignature(null)}
+  const formChanged=()=>{setYamlText(null);setYamlError('');resetValidation()}
+  const setField=(key,value)=>{setDraft(current=>({...current,[key]:value}));formChanged()}
+  const editYaml=text=>{
+    setYamlText(text)
+    resetValidation()
+    try {
+      const imported=importTeamModelYaml(text,role,contracts,sourceModels,draft)
+      setDraft(imported)
+      setYamlError('')
+    } catch(err) {setYamlError(err.message)}
+  }
+  const currentYaml=yamlText===null?generated:yamlText
+  const yamlReady=!yamlError&&Boolean(generated)&&Boolean(currentYaml.trim())
   const changeList=(key,index,patch)=>setField(key,updateIndex(draft[key],index,patch))
   const addList=(key,item)=>setField(key,[...draft[key],item])
   const removeList=(key,index)=>setField(key,draft[key].filter((_,i)=>i!==index))
   const setContract=key=>{
-    try{setDraft(current=>chooseContract(current,key,contracts));setError('');setResult(null);setValidatedSignature(null)}
+    try{setDraft(current=>chooseContract(current,key,contracts));formChanged()}
     catch(err){setError(err.message)}
   }
-  const snapshot=JSON.stringify([role,draft.sourceModel,draft.semanticName,draft.sourceMode,draft.sourceSql,generated])
+  const snapshot=JSON.stringify([role,draft.sourceModel,draft.semanticName,draft.sourceMode,draft.sourceSql,currentYaml])
   const draftPayload=()=>({
     id:saved?.id,role,sourceModel:draft.sourceModel,semanticName:draft.semanticName,
     sourceMode:draft.sourceMode,sourceSql:draft.sourceMode==='new'?draft.sourceSql:null,
-    yamlText:generated,draftData:draft,
+    yamlText:currentYaml,draftData:draft,
   })
   const saveDraft=async()=>{
+    if(!yamlReady){setError('Resolve YAML errors and complete the model before saving.');return null}
     setError('')
     setSaving(true)
     try{
@@ -75,7 +92,7 @@ export default function TeamModelEditor({role,contracts,sourceModels,onBack,init
   const validateStaging=async()=>{
     setError('')
     setValidationResult(null)
-    if(issues.length||!generated){
+    if(issues.length||!yamlReady){
       setError('Complete the semantic model and resolve local issues before dbt Core validation.')
       return
     }
@@ -95,7 +112,7 @@ export default function TeamModelEditor({role,contracts,sourceModels,onBack,init
     }finally{setValidating(false)}
   }
   const publish=async()=>{
-    if(!saved?.id||validatedSignature!==snapshot){
+    if(!yamlReady||!saved?.id||validatedSignature!==snapshot){
       setError('Run successful dbt Core validation for this exact draft before publishing.')
       return
     }
@@ -119,7 +136,7 @@ export default function TeamModelEditor({role,contracts,sourceModels,onBack,init
       <section>
         <h3>1. Staging model</h3>
         <label>Starting point
-          <select value={draft.sourceMode} onChange={e=>{setDraft(current=>({...current,sourceMode:e.target.value,sourceModel:'',sourceSql:''}));setResult(null);setValidationResult(null)}}>
+          <select value={draft.sourceMode} onChange={e=>{setDraft(current=>({...current,sourceMode:e.target.value,sourceModel:'',sourceSql:''}));formChanged()}}>
             <option value="new">Create a new staging model</option>
             <option value="existing">Use an existing team SQL model</option>
           </select>
@@ -148,6 +165,7 @@ export default function TeamModelEditor({role,contracts,sourceModels,onBack,init
           <label>Semantic model name<input value={draft.semanticName} onChange={e=>setField('semanticName',e.target.value)} placeholder="team_a_new_positions_semantics"/></label>
           <label>Description<input value={draft.description} onChange={e=>setField('description',e.target.value)} placeholder="Business meaning of this model"/></label>
         </div>
+        <label>dbt model group<input value={draft.group} onChange={e=>setField('group',e.target.value)} placeholder="lob_team_a"/></label>
       </section>
       <section>
         <h3>3. CDO contract (optional)</h3>
@@ -167,7 +185,7 @@ export default function TeamModelEditor({role,contracts,sourceModels,onBack,init
               <td><input disabled={!attr.selected} value={attr.alias} onChange={e=>changeList('attributes',i,{alias:e.target.value})} placeholder="Optional"/></td>
               <td><select disabled={!attr.selected} value={attr.semanticType} onChange={e=>changeList('attributes',i,{semanticType:e.target.value})}>
                 <option value="none">None</option><option value="primary">Primary entity</option><option value="foreign">Foreign entity</option><option value="time">Time dimension</option><option value="categorical">Categorical dimension</option>
-              </select></td>
+              </select>{attr.selected&&['primary','foreign'].includes(attr.semanticType)&&<input aria-label={`${attr.name} entity name`} placeholder="Entity name (optional)" value={attr.entityName||''} onChange={e=>changeList('attributes',i,{entityName:e.target.value})}/ >}{attr.selected&&attr.semanticType==='time'&&<select aria-label={`${attr.name} time granularity`} value={attr.granularity||'day'} onChange={e=>changeList('attributes',i,{granularity:e.target.value})}>{['day','week','month','quarter','year'].map(g=><option key={g}>{g}</option>)}</select>}</td>
             </tr>)}
           </tbody></table></div>
           <h4>Inherited metrics</h4>
@@ -193,7 +211,7 @@ export default function TeamModelEditor({role,contracts,sourceModels,onBack,init
           {draft.columns.map((c,i)=><tr key={i}>
             <td><input value={c.name} onChange={e=>changeList('columns',i,{name:e.target.value})}/></td>
             <td><select value={c.data_type} onChange={e=>changeList('columns',i,{data_type:e.target.value})}>{DATA_TYPES.map(type=><option key={type}>{type}</option>)}</select></td>
-            <td><select value={c.semanticType||'none'} onChange={e=>changeList('columns',i,{semanticType:e.target.value})}><option value="none">None</option><option value="primary">Primary entity</option><option value="foreign">Foreign entity</option><option value="time">Time dimension</option><option value="categorical">Categorical dimension</option></select></td>
+            <td><select value={c.semanticType||'none'} onChange={e=>changeList('columns',i,{semanticType:e.target.value})}><option value="none">None</option><option value="primary">Primary entity</option><option value="foreign">Foreign entity</option><option value="time">Time dimension</option><option value="categorical">Categorical dimension</option></select>{['primary','foreign'].includes(c.semanticType)&&<input aria-label={`${c.name} entity name`} placeholder="Entity name (optional)" value={c.entityName||''} onChange={e=>changeList('columns',i,{entityName:e.target.value})}/>}</td>
             <td><input value={c.description} onChange={e=>changeList('columns',i,{description:e.target.value})}/></td>
             <td><button type="button" className="team-delete" aria-label="Remove column" onClick={()=>removeList('columns',i)}><Trash2 size={15}/></button></td>
           </tr>)}
@@ -213,16 +231,17 @@ export default function TeamModelEditor({role,contracts,sourceModels,onBack,init
       </section>
       <section>
         <h3>6. Save, validate and publish</h3>
+        {yamlError && <div className="team-validation-errors" role="alert"><strong>YAML is not synchronized:</strong><p>{yamlError}</p></div>}
         {issues.length?<div className="team-validation-errors"><strong>Resolve these before publishing:</strong><ul>{issues.map((issue,i)=><li key={i}>{issue}</li>)}</ul></div>
           : <p className="team-validation-ok"><CheckCircle2 size={16}/> Initial form checks passed. Run validation before publishing.</p>}
         <p className="team-editor-note">Save your draft locally, validate with the CDO compiler and dbt Core, then create a GitHub pull request. Connect GitHub with Contents and Pull requests write permissions in Team Lead: Manage connections first.</p>
         <div className="team-editor-buttons">
-          <button type="button" className="outline" disabled={saving||validating} onClick={saveDraft}><Save size={15}/>{saving?'Saving…':'Save Draft'}</button>
-          <button type="button" className="outline" disabled={!generated||validating} onClick={validateStaging}>
+          <button type="button" className="outline" disabled={!yamlReady||saving||validating} onClick={saveDraft}><Save size={15}/>{saving?'Saving…':'Save Draft'}</button>
+          <button type="button" className="outline" disabled={!yamlReady||validating} onClick={validateStaging}>
             <PlayCircle size={15}/>{validating?'Validating…':'Validate Model'}
           </button>
-          <button type="button" className="outline" disabled={!generated} onClick={()=>downloadYaml(`${draft.semanticName}.yml`,generated)}><Download size={15}/> Download YAML</button>
-          <button type="button" className="primary" disabled={publishing||!saved?.id||validatedSignature!==snapshot} onClick={publish}>
+          <button type="button" className="outline" disabled={!currentYaml.trim()} onClick={()=>downloadYaml(`${draft.semanticName}.yml`,currentYaml)}><Download size={15}/> Download YAML</button>
+          <button type="button" className="primary" disabled={!yamlReady||publishing||!saved?.id||validatedSignature!==snapshot} onClick={publish}>
             <Rocket size={15}/>{publishing?'Creating pull request…':'Create GitHub PR'}
           </button>
         </div>
@@ -268,13 +287,19 @@ export default function TeamModelEditor({role,contracts,sourceModels,onBack,init
       </div>
       <aside className="team-yaml-preview" aria-label="Live dbt YAML preview">
         <div className="team-yaml-preview-header">
-          <div><h3>Live YAML preview</h3><p>{draft.semanticName ? `${draft.semanticName}.yml` : 'New semantic model'}</p></div>
+          <div><h3>Live YAML editor</h3><p>{draft.semanticName ? `${draft.semanticName}.yml` : 'New semantic model'}</p></div>
           <div className="team-yaml-preview-actions">
-            <button type="button" className="outline" disabled={!generated} onClick={() => navigator.clipboard?.writeText(generated)}>Copy</button>
-            <button type="button" className="outline" disabled={!generated} onClick={() => downloadYaml(`${draft.semanticName}.yml`,generated)}><Download size={14}/> Download</button>
+            <button type="button" className="outline" disabled={!currentYaml.trim()} onClick={() => navigator.clipboard?.writeText(currentYaml)}>Copy</button>
+            <button type="button" className="outline" disabled={!currentYaml.trim()} onClick={() => downloadYaml(`${draft.semanticName}.yml`,currentYaml)}><Download size={14}/> Download</button>
           </div>
         </div>
-        <pre aria-label="Generated dbt YAML content">{generated||'# Complete valid model details to preview generated YAML.\n# The preview updates as the draft becomes valid.'}</pre>
+        <textarea className="team-yaml-editor-input" aria-label="Editable dbt YAML content" spellCheck={false}
+          value={currentYaml} onChange={e=>editYaml(e.target.value)}
+          placeholder="# Paste authored dbt YAML here, or complete the form to generate it."
+        />
+        <p className={yamlError?'team-yaml-edit-error':'team-yaml-edit-note'} role={yamlError?'alert':undefined}>
+          {yamlError||'Edit or paste YAML to populate the form. Form changes update this YAML. Staging SQL is edited separately.'}
+        </p>
       </aside>
     </div>
   </div>
