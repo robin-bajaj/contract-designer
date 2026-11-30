@@ -24,6 +24,7 @@ function App() {
   const [showYaml, setShowYaml] = useState(true)
   const [notice, setNotice] = useState('')
   const [validation, setValidation] = useState(null)
+  const [yamlEditorIssue, setYamlEditorIssue] = useState('')
   const [githubToken, setGithubToken] = useState('')
   const [publishing, setPublishing] = useState(false)
   const [publishedPR, setPublishedPR] = useState(null)
@@ -59,6 +60,7 @@ function App() {
   useEffect(() => { syncGitHub('', true) }, []) // Load approved main-branch contracts on startup.
   const publish = async () => {
     if (!active || publishing) return
+    if (yamlEditorIssue) { setNotice('Fix the invalid YAML changes before publishing.'); return }
     if (sourceConfig.repository !== GOVERNANCE_REPO || sourceConfig.branch !== 'main') {
       setNotice(`Publishing requires the official governance source (${GOVERNANCE_REPO}, main). Switch the source before publishing.`)
       return
@@ -93,13 +95,13 @@ function App() {
     while (contracts.some(c => c.name === name)) name = `${base}_${suffix++}`
     const parent = selectedParent || (active && contracts.some(c => c.id === active.id) ? active : null) || contracts.find(c => c.name === 'cdo.all') || contracts.find(c => !c.uses)
     const item = { id: name, name, version: 1, description: '', uses: child && parent ? { name: parent.name, version: parent.version } : null, include: child ? { attributes: [], metrics: [] } : null, attributes: [], metrics: [] }
-    setDraftContract(item); setActiveId(item.id); setView('edit'); setShowYaml(true); setNotice('Unpublished editor draft. Publish through a PR; it appears in the catalog only after merge.'); setValidation(null)
+    setYamlEditorIssue(''); setDraftContract(item); setActiveId(item.id); setView('edit'); setShowYaml(true); setNotice('Unpublished editor draft. Publish through a PR; it appears in the catalog only after merge.'); setValidation(null)
   }
   const removeContract = id => {
     if (contracts.some(c => c.uses?.name === contracts.find(x => x.id === id)?.name)) { setNotice('Cannot remove this contract: a child contract depends on it.'); return }
     setNotice('The catalog is GitHub-only. Remove contracts through a governance repository pull request.')
   }
-  const open = id => { setDraftContract(null); setActiveId(id); setView('edit'); setShowYaml(true); setValidation(null); setNotice('') }
+  const open = id => { setYamlEditorIssue(''); setDraftContract(null); setActiveId(id); setView('edit'); setShowYaml(true); setValidation(null); setNotice('') }
   const importContract = async e => {
     const f = e.target.files?.[0]; if (!f) return
     try {
@@ -108,7 +110,7 @@ function App() {
       const child = Boolean(raw.uses)
       const c = { id: `import-${Date.now()}`, name: raw.name, version: Number(raw.version), description: raw.description || '', uses: child ? raw.uses : null, include: child ? { attributes: raw.include?.attributes || [], metrics: raw.include?.metrics || [] } : null, attributes: child ? [] : raw.attributes || [], metrics: child ? [] : raw.metrics || [] }
       const existing = contracts.find(x => x.name === c.name && Number(x.version) === Number(c.version))
-      setDraftContract({ ...c, id: existing?.id || c.id }); setActiveId(existing?.id || c.id); setView('edit'); setShowYaml(true)
+      setYamlEditorIssue(''); setDraftContract({ ...c, id: existing?.id || c.id }); setActiveId(existing?.id || c.id); setView('edit'); setShowYaml(true)
       setNotice(`Imported ${f.name} into the editor only. It will not appear in the GitHub catalog until published and merged.`)
     } catch(err) { setNotice(`Import failed: ${err.message}`) }
     e.target.value = ''
@@ -195,7 +197,7 @@ function App() {
           validation={validation} setValidation={setValidation} setNotice={setNotice}
           showYaml={showYaml} setShowYaml={setShowYaml} yamlRef={yamlRef}
           onBack={() => { setView('canvas'); setValidation(null) }}
-          update={update} updateField={updateField} updateItem={updateItem} onReplaceContract={replaceContract}
+          update={update} updateField={updateField} updateItem={updateItem} onReplaceContract={replaceContract} onYamlIssueChange={setYamlEditorIssue}
           githubToken={githubToken} setGithubToken={setGithubToken}
           publishing={publishing} publish={publish} publishedPR={publishedPR}
         /> : <p>Choose a contract to edit.</p>}
