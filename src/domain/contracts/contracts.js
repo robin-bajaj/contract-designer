@@ -4,8 +4,10 @@ export function toContractDocument(contract) {
   const out = { name: contract.name, version: Number(contract.version) || 1 }
   // The current CDO registry accepts top-level description on standalone contracts.
   // Child contracts use a strict name/version/uses/include schema for now.
-  if (!contract.uses && typeof contract.description === 'string' && contract.description.trim()) {
-    out.description = contract.description.trim()
+  if (!contract.uses) {
+    // Show the same top-level field in both the form and the live YAML,
+    // including an intentionally empty description.
+    out.description = typeof contract.description === 'string' ? contract.description : ''
   }
   if (contract.uses) {
     out.uses = { name: contract.uses.name, version: Number(contract.uses.version) || 1 }
@@ -19,8 +21,8 @@ export function toContractDocument(contract) {
         o.expr = x.expr || ''
         o.input_metrics = x.input_metrics || []
       } else {
-        o.agg = x.agg || 'sum'
         o.expr = x.expr || ''
+        o.agg = x.agg || 'sum'
         if (x.fill_nulls_with !== '' && x.fill_nulls_with !== undefined && x.fill_nulls_with !== null) o.fill_nulls_with = Number(x.fill_nulls_with)
       }
       return o

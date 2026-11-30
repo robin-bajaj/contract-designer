@@ -36,9 +36,9 @@ test('standalone contract description is included in live YAML and changes with 
   assert.equal(updated.description,'Updated business meaning')
 })
 
-test('blank descriptions are omitted and child YAML stays compatible with strict registry schema', () => {
+test('blank standalone descriptions remain visible and child YAML stays compatible with strict registry schema', () => {
   const standalone = {name:'cdo.all',version:2,description:'   ',attributes:[],metrics:[]}
-  assert.equal('description' in toContractDocument(standalone),false)
+  assert.equal(toContractDocument(standalone).description, '   ')
   const child = {
     name:'cdo.position',version:1,description:'Local editor description',
     uses:{name:'cdo.all',version:1},include:{attributes:['position_id'],metrics:[]},
@@ -71,4 +71,18 @@ test('derived metrics must reference defined simple metrics', () => {
   assert.deepEqual(validateContract(c, []), [])
   c.metrics[1].input_metrics = [{name:'missing'}]
   assert.match(validateContract(c, []).join(' '),/missing\/non-simple/)
+})
+
+test('contract and metric YAML use the same field order as the form', () => {
+  const contract = {name:'cdo.example',version:1,description:'',
+    attributes:[{name:'pnl',data_type:'numeric',description:'Profit'}],
+    metrics:[{name:'profit',type:'simple',description:'Profit sum',expr:'pnl',agg:'sum'},
+      {name:'doubled_profit',type:'derived',description:'Twice profit',expr:'profit * 2',input_metrics:[{name:'profit'}]}]}
+  const document = toContractDocument(contract)
+  assert.deepEqual(Object.keys(document), ['name','version','description','attributes','metrics'])
+  assert.deepEqual(Object.keys(document.attributes[0]), ['name','data_type','description'])
+  assert.deepEqual(Object.keys(document.metrics[0]), ['name','type','description','expr','agg'])
+  assert.deepEqual(Object.keys(document.metrics[1]), ['name','type','description','expr','input_metrics'])
+  assert.equal(document.description, '')
+  assert.deepEqual(toContractDocument(fromContractDocument(document,'draft')),document)
 })
