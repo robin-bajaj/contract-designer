@@ -78,7 +78,7 @@ export default function ContractEditor({
             <div className="editor-intro"><span className="eyebrow">{active.uses ? 'CHILD CONTRACT' : 'STANDALONE CONTRACT'}</span><p>{active.uses ? 'Select definitions to inherit from a versioned parent contract' : 'Define reusable enterprise business attributes and governed metrics'}</p></div>
             <h3 className="section-title">Contract Details</h3>
             <div className="form-grid"><label>Name<input value={active.name} onChange={e => updateField('name', e.target.value)}/></label><label>Version<input type="number" min="1" value={active.version} onChange={e => updateField('version', Number(e.target.value))}/></label></div>
-            {!active.uses && <label className="full-field">Description<input value={active.description || ''} onChange={e => updateField('description', e.target.value)} placeholder="Optional business purpose"/></label>}
+            <label className="full-field">Description<input value={active.description || ''} onChange={e => updateField('description', e.target.value)} placeholder="Optional business purpose"/></label>
             {active.uses ? <>
               <h3 className="section-title">Parent Contract</h3>
               <div className="form-grid child-parent-fields"><label>Name<input value={active.uses.name} readOnly aria-label="Parent contract name (read-only)" title="The parent is determined when this child is created"/></label><label>Version<input value={active.uses.version} readOnly aria-label="Parent contract version (read-only)" title="The parent version is fixed when this child is created"/></label></div>
