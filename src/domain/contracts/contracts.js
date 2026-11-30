@@ -13,10 +13,9 @@ export function toContractDocument(contract) {
     out.uses = { name: contract.uses.name, version: Number(contract.uses.version) || 1 }
     out.include = { attributes: contract.include?.attributes || [], metrics: contract.include?.metrics || [] }
   } else {
-    out.attributes = contract.attributes.map(x => { const o = { name: x.name, data_type: x.data_type }; if (x.description) o.description = x.description; return o })
+    out.attributes = contract.attributes.map(x => { return { name: x.name, data_type: x.data_type, description: x.description || '' } })
     out.metrics = contract.metrics.map(x => {
-      const o = { name: x.name, type: x.type || 'simple' }
-      if (x.description) o.description = x.description
+      const o = { name: x.name, type: x.type || 'simple', description: x.description || '' }
       if (o.type === 'derived') {
         o.expr = x.expr || ''
         o.input_metrics = x.input_metrics || []
