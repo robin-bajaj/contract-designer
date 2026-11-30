@@ -19,7 +19,7 @@ export function metricAggregationError(metric, attributes) {
   if (metric.type === 'derived') {
     const refs = metric.input_metrics || []
     if (!Array.isArray(refs) || !refs.length ||
-        refs.some(x => !x || typeof x.name !== 'string' || !/^[a-zA-Z_][\\w]*$/.test(x.name)))
+        refs.some(x => !x || typeof x.name !== 'string' || !/^[a-zA-Z_][\w]*$/.test(x.name)))
       return 'Derived metric ' + metric.name + ' requires named input_metrics.'
     if (new Set(refs.map(x => x.name)).size !== refs.length)
       return 'Derived metric ' + metric.name + ' has duplicate input metrics.'
@@ -28,7 +28,7 @@ export function metricAggregationError(metric, attributes) {
     if (typeof metric.expr !== 'string' || !metric.expr.trim())
       return 'Derived metric ' + metric.name + ' requires an expression.'
     const expected = new Set(refs.map(x => x.name))
-    const identifiers = metric.expr.match(/[a-zA-Z_][\\w]*/g) || []
+    const identifiers = metric.expr.match(/[a-zA-Z_][\w]*/g) || []
     if (identifiers.some(x => !expected.has(x)))
       return 'Derived metric ' + metric.name + ' expression must use input metric names only.'
     return null
