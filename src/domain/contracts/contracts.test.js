@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { toContractDocument, validateContract } from './contracts.js'
+import { toContractDocument, validateContract, fromContractDocument } from './contracts.js'
 import yaml from 'js-yaml'
 
 test('version-aware validation allows an explicit previous-version parent', () => {
@@ -45,4 +45,30 @@ test('blank descriptions are omitted and child YAML stays compatible with strict
     attributes:[],metrics:[],
   }
   assert.deepEqual(Object.keys(toContractDocument(child)).sort(),['include','name','uses','version'])
+})
+
+test('editable CDO YAML round trips definitions and rejects unsupported keys', () => {
+  const source = {
+    name:'cdo.metric_demo',version:1,description:'Demo',
+    attributes:[{name:'amount',data_type:'numeric',description:'Amount'}],
+    metrics:[
+      {name:'total_amount',type:'simple',agg:'sum',expr:'amount'},
+      {name:'double_amount',type:'derived',expr:'total_amount * 2',input_metrics:[{name:'total_amount'}]},
+    ],
+  }
+  const parsed = fromContractDocument(yaml.load(yaml.dump(source)), 'draft-id')
+  assert.equal(parsed.id, 'draft-id')
+  assert.deepEqual(toContractDocument(parsed), source)
+  assert.deepEqual(validateContract(parsed, []), [])
+  assert.throws(() => fromContractDocument({...source, unknown_key:'surprise'}, 'draft-id'), /Unsupported/)
+  assert.throws(() => fromContractDocument({...source, metrics:[{name:'x',type:'derived',expr:'total_amount',input_metrics:[{name:'total_amount'}],agg:'sum'}]}, 'id'), /Unsupported metric YAML/)
+})
+
+test('derived metrics must reference defined simple metrics', () => {
+  const c = {id:'x',name:'cdo.test',version:1,attributes:[{name:'amount',data_type:'numeric'}],
+    metrics:[{name:'total',type:'simple',agg:'sum',expr:'amount'},
+      {name:'double_total',type:'derived',expr:'total * 2',input_metrics:[{name:'total'}]}]}
+  assert.deepEqual(validateContract(c, []), [])
+  c.metrics[1].input_metrics = [{name:'missing'}]
+  assert.match(validateContract(c, []).join(' '),/missing\/non-simple/)
 })
