@@ -158,22 +158,88 @@ export function lineageEdges(contracts, positions) {
 }
 
 /**
+ * Multi-child hierarchy routing: one vertical stem from the parent's bottom,
+ * a shared horizontal branch and short vertical arrow drops into child tops.
+ * Reverts to individually shape-bound arrows whenever cards are manually
+ * dragged out of an orderly below-parent hierarchy.
+ */
+export function branchConnectors(parentId, parentRect, childRects) {
+  if (!parentRect || childRects.length < 2) return null
+  const a = parentRect
+  const parentX = a.left + a.width / 2
+  const bottom = a.top + a.height
+  const children = childRects.map(({ id, rect }) => ({
+    id, x: rect.left + rect.width / 2, top: rect.top, rect,
+  }))
+  const nearestTop = Math.min(...children.map(child => child.top))
+  if (nearestTop - bottom < 56 ||
+    !children.every(c => [c.x, c.top, c.rect.width, c.rect.height].every(Number.isFinite) &&
+      c.rect.width > 0 && c.rect.height > 0)) return null
+
+  // Only use a shared bus for a stable top-down layout. If the parent has
+  // been dragged far away from its children, individual dynamic arrows work better.
+  const xs = children.map(child => child.x)
+  const minX = Math.min(...xs), maxX = Math.max(...xs)
+  if (parentX < minX - a.width || parentX > maxX + a.width) return null
+
+  const busY = bottom + Math.min(48, (nearestTop - bottom) * 0.48)
+  const stemStartY = bottom + 3
+  const dropEndOffset = 7
+  const routes = [{
+    id: parentId + '->shared-branch',
+    from: parentId, to: null, marker: false,
+    path: `M ${parentX} ${stemStartY} V ${busY} M ${minX} ${busY} H ${maxX}`,
+  }]
+  for (const child of children) {
+    routes.push({
+      id: parentId + '->' + child.id,
+      from: parentId, to: child.id,
+      fromSide: 'bottom', toSide: 'top', marker: true,
+      path: `M ${child.x} ${busY} V ${child.top - dropEndOffset}`,
+    })
+  }
+  return routes
+}
+
+/**
  * Screen-space bounds from rendered cards, not guessed world coordinates.
  * Every edge is pinned to the exact parent name+version in uses.
  */
 export function lineageEdgesFromRects(contracts, cardRects, viewportRect) {
   const byKey = new Map(contracts.map(c => [contractKey(c), c]))
-  return contracts.flatMap(child => {
-    if (!child.uses) return []
+  const childGroups = new Map()
+  for (const child of contracts) {
+    if (!child.uses) continue
     const parent = findParent(byKey, child)
-    const a = parent && cardRects[parent.id]
-    const b = cardRects[child.id]
-    if (!a || !b) return []
-
-    const arrow = boundArrowBetween(
-      {left:a.left - viewportRect.left,top:a.top - viewportRect.top,width:a.width,height:a.height},
-      {left:b.left - viewportRect.left,top:b.top - viewportRect.top,width:b.width,height:b.height},
-    )
-    return arrow ? [{id:`${parent.id}->${child.id}`,from:parent.id,to:child.id,...arrow}] : []
+    if (!parent || !cardRects[parent.id] || !cardRects[child.id]) continue
+    if (!childGroups.has(parent.id)) childGroups.set(parent.id, [])
+    childGroups.get(parent.id).push(child)
+  }
+  const localRect = rect => ({
+    left: rect.left - viewportRect.left,
+    top: rect.top - viewportRect.top,
+    width: rect.width,
+    height: rect.height,
   })
+  const routes = []
+  for (const [parentId, children] of childGroups) {
+    const a = localRect(cardRects[parentId])
+    const grouped = branchConnectors(parentId, a, children.map(child => ({
+      id: child.id,
+      rect: localRect(cardRects[child.id]),
+    })))
+    if (grouped) {
+      routes.push(...grouped)
+      continue
+    }
+    for (const child of children) {
+      const b = localRect(cardRects[child.id])
+      const arrow = boundArrowBetween(a, b)
+      if (arrow) routes.push({
+        id: parentId + '->' + child.id, from: parentId, to: child.id,
+        marker: true, ...arrow,
+      })
+    }
+  }
+  return routes
 }
