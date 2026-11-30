@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import yaml from 'js-yaml'
-import { ChevronLeft, ChevronRight, CircleAlert, FolderTree, RotateCcw, Search, Upload, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleAlert, FolderTree, GitBranch, RotateCcw, Search, Upload, X } from 'lucide-react'
 import { toContractDocument, validateContract } from './domain/contracts/contracts.js'
 import ContractCanvas from './features/canvas/ContractCanvas.jsx'
 import ContractExplorer from './features/explorer/ContractExplorer.jsx'
@@ -123,7 +123,7 @@ function App() {
     <div className={`workspace ${sidebarCollapsed ? 'workspace-sidebar-collapsed' : ''}`}>
       <aside className="sidebar" aria-label="CDO contract explorer">
         <div className="sidebar-toggle-row">
-          {!sidebarCollapsed && <div className="section-label">MY CONTRACTS</div>}
+          {!sidebarCollapsed && <div className="sidebar-heading"><span className="section-label">WORKSPACE</span></div>}
           <button type="button" className="sidebar-toggle icon-quiet"
             aria-label={sidebarCollapsed ? 'Expand contract explorer' : 'Collapse contract explorer'}
             aria-expanded={!sidebarCollapsed} title={sidebarCollapsed ? 'Expand left panel' : 'Collapse left panel'}
@@ -132,13 +132,30 @@ function App() {
           </button>
         </div>
         {!sidebarCollapsed && <>
-        <div className="search"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search contracts..."/></div>
-        <div className="folder-label"><FolderTree size={17}/> My Contracts</div>
-        <button className="outline stretch" onClick={() => { setView("composition"); setNotice(""); }} style={{ marginBottom: 12 }}>Enterprise Composition</button>
-        <button className="outline stretch" disabled={syncingRegistry} onClick={() => syncGitHub(githubToken)}><RotateCcw size={15}/>{syncingRegistry ? "Syncing GitHub..." : "Sync from GitHub"}</button>
-        {registryStatus && <p className="registry-sync-status" role="status">{registryStatus}</p>}
-        <ContractExplorer contracts={contracts} search={search} activeId={activeId} onOpen={open} onRemove={null} onAddChild={parent => addContract(true, parent)}/>
-        <div className="sidebar-bottom"><button className="outline stretch" onClick={() => importRef.current?.click()}><Upload size={15}/> Import contract YAML</button><input ref={importRef} accept=".yml,.yaml,text/yaml" type="file" hidden onChange={importContract}/><p>Only approved contracts on governance GitHub main appear here. Unpublished work remains in the editor; export YAML as a backup before leaving or publish through a PR.</p></div>
+          <button type="button" className={`sidebar-workspace-link ${view === 'composition' ? 'active' : ''}`}
+            aria-current={view === 'composition' ? 'page' : undefined}
+            onClick={() => { setView('composition'); setNotice('') }}>
+            <GitBranch size={17}/><span>Enterprise Composition</span><ChevronRight size={15} className="sidebar-link-arrow"/>
+          </button>
+          <div className="sidebar-library-head">
+            <div className="sidebar-library-name"><FolderTree size={18}/><strong>Contracts</strong><span className="sidebar-count">{contracts.length}</span></div>
+            <button type="button" className="sidebar-icon-action" disabled={syncingRegistry} title="Sync approved contracts from GitHub" aria-label="Sync from GitHub" onClick={() => syncGitHub(githubToken)}>
+              <RotateCcw size={16} className={syncingRegistry ? 'sidebar-spinning' : ''}/>
+            </button>
+          </div>
+          <label className="search sidebar-search"><Search size={17}/><input aria-label="Search contracts" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search contracts..."/>{search && <button type="button" className="sidebar-clear-search" aria-label="Clear search" onClick={() => setSearch('')}><X size={14}/></button>}</label>
+          {registryStatus && <p className="registry-sync-status" role="status">{registryStatus}</p>}
+          <div className="sidebar-tree-region">
+            <ContractExplorer contracts={contracts} search={search} activeId={activeId} onOpen={open} onRemove={null} onAddChild={parent => addContract(true, parent)}/>
+          </div>
+          <div className="sidebar-bottom">
+            <button className="sidebar-import-action" type="button" onClick={() => importRef.current?.click()}><Upload size={16}/> Import contract YAML</button>
+            <input ref={importRef} accept=".yml,.yaml,text/yaml" type="file" hidden onChange={importContract}/>
+            <details className="sidebar-help">
+              <summary>About this library</summary>
+              <p>Only approved contracts on governance GitHub main appear here. Unpublished changes remain in the editor until published through a PR. Export your YAML as a backup before leaving.</p>
+            </details>
+          </div>
         </>}
       </aside>
       <main className={`main-content ${view === 'canvas' ? 'canvas-main-content' : ''}`}>
