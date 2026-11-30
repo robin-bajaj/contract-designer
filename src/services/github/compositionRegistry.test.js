@@ -86,7 +86,7 @@ test('composition YAML selection validation enforces pinned contract and require
   const changedContract = parseSelectionYaml(selectionYaml({
     ...selection(), contract: {name: 'cdo.another', version: 1},
   }))
-  assert.ok(validateComposition(changedContract, models).some(e => e.includes('Unsupported enterprise Position contract')))
+  assert.ok(validateComposition(changedContract, models).some(e => e.includes('Only cdo.position version 1')))
   const missingCore = parseSelectionYaml(selectionYaml({
     ...selection(), sources: selection().sources.map(src => ({
       ...src, include: {...src.include, attributes: ['mtm']},
