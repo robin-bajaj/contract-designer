@@ -163,6 +163,7 @@ function App() {
             }}>
               <label>GitHub repository (owner/repo)<input aria-label="Contract GitHub repository" value={sourceDraft.repository} onChange={event => setSourceDraft(v => ({ ...v, repository: event.target.value }))} required/></label>
               <label>Branch<input aria-label="Contract GitHub branch" value={sourceDraft.branch} onChange={event => setSourceDraft(v => ({ ...v, branch: event.target.value }))} required/></label>
+              <label>GitHub token (optional for private repos)<input aria-label="Contract GitHub token" type="password" autoComplete="off" value={githubToken} onChange={event => setGithubToken(event.target.value)} placeholder="Read-only GitHub token"/></label>
               <button type="submit" disabled={syncingRegistry}>Load contracts</button>
               <small>Reads YAML from contracts/. Publishing still targets {GOVERNANCE_REPO}; loading another repository is read-only.</small>
             </form>}
