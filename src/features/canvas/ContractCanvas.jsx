@@ -81,23 +81,25 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
       scale,
     })
   }, [positions])
+  const centerAtRef = useRef(centerAt)
+  centerAtRef.current = centerAt
   // Center at 100% before first paint whenever the canvas opens or the
   // loaded contract set changes. ResizeObserver handles initial flex layout,
   // font/layout shifts and sidebar resizing without stealing manually panned views.
   const ids = contracts.map(c => c.id).join('|')
   useLayoutEffect(() => {
     manuallyPositioned.current = false
-    centerAt(1)
-  }, [ids, centerAt])
+    centerAtRef.current(1)
+  }, [ids])
   useEffect(() => {
     const element = viewport.current
     if (!element || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
-      if (!manuallyPositioned.current) centerAt(1)
+      if (!manuallyPositioned.current) centerAtRef.current(1)
     })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [centerAt])
+  }, [])
 
   const zoomAt = (scaleFactor, x, y) => {
     manuallyPositioned.current = true
