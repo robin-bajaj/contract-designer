@@ -256,3 +256,46 @@
   .main-content:has(.editor-split-layout){padding:15px}
   .editor-split-layout .editor-panel{padding:15px}
 }
+
+
+/* CDO explorer: compact, quiet navigation that leaves room for the canvas. */
+.sidebar{display:flex;flex-direction:column;padding:19px 14px 16px;gap:0;min-height:0}
+.sidebar-toggle-row{margin-bottom:18px;min-height:34px;padding:0 3px}
+.sidebar-heading .section-label{font-size:10px;letter-spacing:1.15px;color:#82968a}
+.sidebar-workspace-link{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;padding:10px 11px;text-align:left;background:transparent;color:#345647;border:1px solid transparent;border-radius:8px;font-size:13px;font-weight:650}
+.sidebar-workspace-link:hover,.sidebar-workspace-link:focus-visible{background:#f0f8f3;border-color:#d7e9de;outline:none}
+.sidebar-workspace-link.active{background:#e9f7ef;color:#08774b;border-color:#c9e6d5}
+.sidebar-link-arrow{margin-left:auto;color:#89a597}
+.sidebar-library-head{margin:17px 1px 9px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sidebar-library-name{display:flex;align-items:center;gap:8px;color:#294737;font-size:14px}
+.sidebar-library-name svg{color:#15975c}
+.sidebar-count{font-size:11px;line-height:20px;min-width:20px;text-align:center;color:#537262;background:#edf4ef;border-radius:20px;padding:0 6px}
+.sidebar-icon-action{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;background:white;border:1px solid #dce9df;color:#137e4f;border-radius:7px}
+.sidebar-icon-action:hover:not(:disabled){background:#eaf7ee}
+.sidebar-icon-action:disabled{opacity:.55}
+.sidebar-search{height:38px;border:1px solid #d7e6db;border-radius:8px;color:#6c8878;margin:0 1px;background:#fff}
+.sidebar-search:focus-within{border-color:#169c63;box-shadow:0 0 0 2px #b9ead02e}
+.sidebar-search input{font-size:12px;min-width:0;background:transparent}
+.sidebar-clear-search{border:0;background:none;color:#779486;padding:2px;display:inline-flex}
+.sidebar-tree-region{min-height:0;overflow-y:auto;overflow-x:hidden;margin-top:8px;max-height:min(52dvh,590px);scrollbar-width:thin}
+.sidebar-tree-region .contract-nav{margin:0}
+.sidebar-tree-region .nav-item{margin:2px 0;min-height:34px}
+.sidebar-tree-region .nav-link{padding:7px 5px;gap:7px}
+.sidebar-tree-region .nav-link span{font-size:12px}
+.sidebar-tree-region .nav-link small{font-size:10px;color:#82978a}
+.sidebar-tree-region .nav-item.selected{background:#e9f7ef}
+.sidebar-tree-region .tree-context-actions{font-size:11px}
+.sidebar .registry-sync-status{font-size:10px;color:#6d8577;line-height:1.35;margin:8px 3px 1px;max-height:46px;overflow:auto}
+.sidebar-bottom{margin-top:20px;padding:13px 3px 0;border-top:1px solid #e6eee8}
+.sidebar-import-action{display:flex;gap:9px;align-items:center;padding:9px 7px;background:none;border:0;color:#277652;font-size:12px;font-weight:600;width:100%;border-radius:6px;text-align:left}
+.sidebar-import-action:hover,.sidebar-import-action:focus-visible{background:#eff9f2;outline:none}
+.sidebar-help{font-size:11px;color:#799084;margin:10px 6px}
+.sidebar-help summary{cursor:pointer}
+.sidebar-help p{font-size:11px;line-height:1.5;margin:7px 0;color:#789083}
+@keyframes sidebar-rotate{to{transform:rotate(360deg)}}
+.sidebar-spinning{animation:sidebar-rotate 1s linear infinite}
+.workspace-sidebar-collapsed .sidebar{padding:21px 12px}
+@media(max-width:550px){
+  .sidebar{padding:14px}
+  .sidebar-tree-region{max-height:280px}
+}
