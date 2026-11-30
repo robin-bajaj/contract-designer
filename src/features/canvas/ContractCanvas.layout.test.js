@@ -10,8 +10,8 @@ const css=read('../../styles.css')
 
 test('canvas defaults to 100 percent and one center control does not move cards',()=>{
   assert.match(canvas,/const \[view, setView\] = useState\(\{ x: 0, y: 0, scale: 1 \}\)/)
-  assert.match(canvas,/useEffect\(\(\) => \{ centerAt\(1\) \}, \[ids\]\)/)
-  assert.match(canvas,/onClick=\{\(\) => centerAt\(1\)\}/)
+  assert.match(canvas,/useLayoutEffect\(\(\) => \{\s*manuallyPositioned\.current = false\s*centerAtRef\.current\(1\)/)
+  assert.match(canvas,/onClick=\{\(\) => \{ manuallyPositioned\.current = false; centerAt\(1\) \}\}/)
   assert.doesNotMatch(canvas,/onClick=\{fit\}|onClick=\{restoreLayout\}|onClick=\{resetZoom\}/)
   assert.match(canvas,/aria-label="Center canvas at 100%"/)
 })
