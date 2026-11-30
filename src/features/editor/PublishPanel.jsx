@@ -17,12 +17,15 @@ export default function PublishPanel({ contract, token, onTokenChange, onPublish
     <div className="github-publish-controls">
       {token.trim() && !changeToken ? <div className="github-token-ready"><span>GitHub token available in this session</span><button type="button" className="outline" onClick={() => setChangeToken(true)}>Change token</button></div> :
         <input type="password" autoComplete="off" value={token} onChange={e => onTokenChange(e.target.value)}
-          placeholder="GitHub token (same as contract loading, if provided)" aria-label="GitHub access token"/>}
+          placeholder="GitHub token with PR write access" aria-label="GitHub access token"/>}
       <button className="primary" onClick={onPublish} disabled={isPublishing || !token.trim() || !validIdentity}>
         <GitBranch size={16}/>{isPublishing ? 'Creating PR...' : 'Save to GitHub (PR)'}
       </button>
     </div>
-    <small className="muted">The token used to load contracts is reused automatically. A read-only token can load, but PR creation needs Contents: Read/Write and Pull requests: Read/Write on cdo-semantic-governance. Token stays in page memory and is not saved in localStorage.</small>
+    <p className="github-publish-token-hint">{token.trim()
+      ? 'Using the GitHub token already provided in this session. If it has read-only permissions, choose Change token.'
+      : 'Public contracts can load without a token. Creating a GitHub PR requires a token with write permissions; enter it here once.'}</p>
+    <small className="muted">PR access requires Contents: Read/Write and Pull requests: Read/Write on cdo-semantic-governance. Credentials stay in page memory, not localStorage.</small>
     {pullRequest && <p><a href={pullRequest.url} target="_blank" rel="noopener noreferrer">Open pull request #{pullRequest.number}</a></p>}
   </section>
 }

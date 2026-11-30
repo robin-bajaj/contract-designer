@@ -334,3 +334,16 @@
 .derived-metric-fields label{display:flex;flex-direction:column;gap:4px;font-size:10px}
 .derived-input-chips{display:flex;flex-wrap:wrap;gap:3px}
 .derived-input-chips button{border:1px solid #c8e6d4;background:#ecf8f0;color:#116d45;border-radius:4px;font-size:10px;padding:3px 6px}
+
+
+/* Derived metric cells must not spill into their sibling columns. The table
+   scrolls horizontally on narrow split-pane layouts rather than overlapping. */
+.editor-split-layout .metric-table table{min-width:1100px}
+.editor-split-layout .metric-table td{vertical-align:top;min-width:0}
+.editor-split-layout .metric-table td>*{max-width:100%;box-sizing:border-box}
+.editor-split-layout .metric-table .derived-metric-fields{min-width:0;width:100%;max-width:100%;overflow-wrap:anywhere}
+.editor-split-layout .metric-table .derived-metric-fields label{min-width:0;width:100%;max-width:100%}
+.editor-split-layout .metric-table .derived-metric-fields input,
+.editor-split-layout .metric-table .derived-metric-fields select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+.editor-split-layout .metric-table .derived-input-chips{max-width:100%;min-width:0}
+.github-publish-token-hint{font-size:12px;line-height:1.5;color:#5d7868;margin:4px 0 0}
