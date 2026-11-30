@@ -382,3 +382,11 @@
   .editor-split-layout .metric-table td::before{content:attr(data-label);font-size:11px;color:#486755;font-weight:650;padding-top:8px}
   .editor-split-layout .metric-table td:last-child{text-align:left}
 }
+
+
+/* Copy confirmation is visible but subtle, without moving toolbar buttons. */
+.yaml-copy-button{transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .18s ease}
+.yaml-copy-button.copied{background:#e4f7eb;border-color:#57b987;color:#117446}
+.yaml-copy-button.copied svg{animation:yaml-copy-pop .28s ease-out}
+@keyframes yaml-copy-pop{0%{transform:scale(.65);opacity:.6}70%{transform:scale(1.18)}100%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.yaml-copy-button,.yaml-copy-button.copied svg{transition:none;animation:none}}

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import yaml from 'js-yaml'
-import { ArrowLeft, CheckCircle2, Code2, Download, Plus, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Check, CheckCircle2, ClipboardCopy, Code2, Download, Plus, Trash2, X } from 'lucide-react'
 import { validateContract, fromContractDocument, toContractDocument } from '../../domain/contracts/contracts.js'
 import { contractFilename } from '../../domain/contracts/contractTree.js'
 import { DATA_TYPES, METRIC_TYPES, SIMPLE_AGGREGATIONS } from '../../domain/contracts/dbtOptions.js'
@@ -31,6 +31,18 @@ export default function ContractEditor({
   const metrics = active.metrics || []
   const [yamlText, setYamlText] = useState(selectedYaml)
   const [yamlIssue, setYamlIssue] = useState('')
+  const [copyState, setCopyState] = useState('idle')
+  const copyTimeout = useRef(null)
+  useEffect(() => () => { if (copyTimeout.current) clearTimeout(copyTimeout.current) }, [])
+  const copyYaml = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(yamlText)
+      setCopyState('copied')
+    } catch { setCopyState('error') }
+    if (copyTimeout.current) clearTimeout(copyTimeout.current)
+    copyTimeout.current = setTimeout(() => setCopyState('idle'), 1600)
+  }
   const lastYamlCommit = useRef('')
   useEffect(() => {
     if (selectedYaml !== lastYamlCommit.current) {
@@ -42,6 +54,7 @@ export default function ContractEditor({
   }, [selectedYaml, active.id])
   const editYaml = text => {
     setYamlText(text)
+    setCopyState('idle')
     try {
       const candidate = fromContractDocument(yaml.load(text), active.id)
       const errors = validateContract(candidate, contracts)
@@ -54,7 +67,7 @@ export default function ContractEditor({
   }
 
   return <>
-          <div className="editor-actions"><button className="outline" onClick={onBack}><ArrowLeft size={16}/> Back to Contracts</button><div className="head-actions"><button className="outline" onClick={() => {setShowYaml(true); window.requestAnimationFrame(() => { const preview = yamlRef.current; if (preview && window.getComputedStyle(preview.parentElement).display !== 'grid') preview.scrollIntoView({behavior:'smooth',block:'start'}) })}}><Code2 size={16}/>View YAML</button><button className="primary" onClick={() => { const errors = yamlIssue ? [yamlIssue] : validateContract(active, contracts);setValidation(errors);setNotice(errors.length ? 'Please resolve validation issues before exporting.' : 'Local structural checks passed. CI remains the authoritative contract validator.') }}><CheckCircle2 size={16}/> Validate</button><button className="primary" onClick={() => { if(yamlIssue || currentIssues.length) {setValidation(yamlIssue ? [yamlIssue] : currentIssues);setNotice('Resolve YAML or validation issues before exporting.');return} download(contractFilename(active), selectedYaml); setNotice('YAML exported. Submit it through a GitHub PR for authoritative validation.')}}><Download size={16}/> Export YAML</button></div></div>
+          <div className="editor-actions"><button className="outline" onClick={onBack}><ArrowLeft size={16}/> Back to Contracts</button></div>
           <PublishPanel contract={active} token={githubToken} onTokenChange={setGithubToken} onPublish={publish}
             isPublishing={publishing} pullRequest={publishedPR} onConnectGitHub={onConnectGitHub}/>
           <div className={`editor-split-layout ${showYaml ? 'has-yaml' : ''}`}>
@@ -105,7 +118,7 @@ export default function ContractEditor({
           </div>
           {showYaml && <aside className="yaml-preview yaml-side-panel" ref={yamlRef} aria-label="Live YAML preview">
               <div className="yaml-head"><div className="yaml-file-label"><Code2 size={18}/><div><strong>Live YAML preview</strong><small>{contractFilename(active)} · v{active.version} · contract definition</small></div></div>
-                <div className="yaml-buttons"><button type="button" className="outline" onClick={() => navigator.clipboard?.writeText(yamlText)}>Copy YAML</button><button type="button" className="outline" onClick={() => { if(yamlIssue || currentIssues.length) {setValidation(currentIssues);setNotice('Resolve YAML or validation issues before exporting.');return} download(contractFilename(active), yamlText); setNotice('YAML downloaded. Submit it through a GitHub PR for authoritative validation.') }}><Download size={15}/> Download .yml</button><button type="button" className="icon-quiet" aria-label="Hide YAML preview" title="Hide YAML preview" onClick={() => setShowYaml(false)}><X size={16}/></button></div>
+                <div className="yaml-buttons"><button type="button" className={`outline yaml-copy-button ${copyState === 'copied' ? 'copied' : ''}`} onClick={copyYaml} aria-label={copyState === 'copied' ? 'YAML copied to clipboard' : 'Copy YAML'} title={copyState === 'copied' ? 'Copied to clipboard' : 'Copy YAML'}>{copyState === 'copied' ? <Check size={15}/> : <ClipboardCopy size={15}/>}<span aria-live="polite">{copyState === 'copied' ? 'Copied!' : copyState === 'error' ? 'Copy failed' : 'Copy YAML'}</span></button><button type="button" className="outline" onClick={() => { if(yamlIssue || currentIssues.length) {setValidation(yamlIssue ? [yamlIssue] : currentIssues);setNotice('Resolve YAML or validation issues before exporting.');return} download(contractFilename(active), yamlText); setNotice('Contract YAML exported. Submit through a GitHub PR for authoritative validation.') }}><Download size={15}/> Export Contract YAML</button><button type="button" className="icon-quiet" aria-label="Hide YAML preview" title="Hide YAML preview" onClick={() => setShowYaml(false)}><X size={16}/></button></div>
               </div><textarea className="cdo-yaml-editor" aria-label="Editable contract YAML" spellCheck={false} value={yamlText} onChange={e => editYaml(e.target.value)}/>{yamlIssue && <p className="cdo-yaml-error" role="alert">YAML not applied: {yamlIssue}</p>}
           </aside>}
           </div>
