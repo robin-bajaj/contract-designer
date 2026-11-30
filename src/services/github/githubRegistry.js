@@ -63,7 +63,7 @@ export async function fetchGovernanceContracts(fetchImpl = fetch, token = '', op
       const file = await fetchImpl(`${prefix}/contents/contracts/${encodedPath}?ref=${encodeURIComponent(branch)}`, { headers })
       if (!file.ok) throw Error(`Unable to read ${name} (GitHub HTTP ${file.status})`)
       const payload = await file.json()
-      const bytes = Uint8Array.from(atob(String(payload.content || '').replace(/\\s/g, '')), char => char.charCodeAt(0))
+      const bytes = Uint8Array.from(atob(String(payload.content || '').replace(/\s/g, '')), char => char.charCodeAt(0))
       return parseRegistryContract(new TextDecoder().decode(bytes))
     }
     response = await fetchImpl(rawUrl)
