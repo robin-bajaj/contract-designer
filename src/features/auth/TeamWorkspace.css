@@ -160,3 +160,66 @@
 .dbt-editor-footer span{display:inline-flex;align-items:center;gap:6px}
 .dbt-editor-loading{padding:38px;color:#567363;font-size:13px}
 @media(max-width:950px){.dbt-editor-file-path small{display:none}.dbt-editor-project-meta{width:100%}.dbt-editor-welcome{min-height:360px}}
+
+/* Shared CDO workspace shell: Team A, Team C and registered team roles.
+   Source files, semantic models and project connections live in the left sidebar. */
+.team-workspace-shell{min-height:calc(100vh - 70px);background:#f6f8f7}
+.team-workspace-shell .team-workspace-sidebar{width:315px;max-width:315px;min-width:0;display:flex;flex-direction:column;gap:0}
+.team-workspace-shell.workspace-sidebar-collapsed .team-workspace-sidebar{width:62px;min-width:62px;padding:21px 12px}
+.team-workspace-shell .team-main-content{padding:18px 22px 42px;min-width:0;flex:1;overflow-x:hidden}
+.team-main-content .team-dashboard{max-width:none;width:100%;padding:0;margin:0}
+.team-main-content .team-dashboard-title{margin:0 0 18px;align-items:flex-start}
+.team-main-content .team-dashboard-title h1{font-size:22px;line-height:1.3;margin:5px 0 5px;color:#009b5a}
+.team-main-content .team-dashboard-title p{font-size:12px;line-height:1.5;max-width:700px}
+.team-main-content .team-dashboard-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.team-main-content .team-dashboard-actions button{font-size:12px;padding:9px 12px;min-height:36px}
+.team-main-content .dbt-studio-main{width:100%;min-width:0}
+.team-main-content .dbt-studio-main .team-connected-project{
+  border:1px solid #00a45e;border-radius:8px;margin:0;min-height:min(70vh,640px);
+  overflow:hidden;background:white;box-shadow:none
+}
+.team-main-content .dbt-editor-project-bar{padding:12px 15px;background:#f6faf7}
+.team-main-content .dbt-editor-file-toolbar{padding:10px 14px}
+.team-main-content .dbt-editor-welcome{min-height:400px}
+.team-main-content .dbt-code-viewer{max-height:calc(100vh - 335px);min-height:390px}
+.team-main-content .team-demo-note{color:#84958a;font-size:11px;margin:10px 0 0}
+.team-workspace-sidebar .sidebar-library-head{margin:12px 1px 9px}
+.team-workspace-sidebar .sidebar-library-name{min-width:0;gap:7px;font-size:13px}
+.team-workspace-sidebar .sidebar-library-name strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.team-workspace-sidebar .sidebar-source-selector{margin-bottom:8px}
+.team-workspace-sidebar .sidebar-source-trigger{background:#f7faf8}
+.team-sidebar-files{min-height:0;min-width:0}
+.team-workspace-sidebar .dbt-explorer{border:0;margin:0;min-width:0;background:transparent}
+.team-workspace-sidebar .dbt-explorer-toolbar{padding:7px 0 9px;background:white;border-bottom:1px solid #e1ebe3;gap:6px}
+.team-workspace-sidebar .dbt-explorer-search{min-width:0;flex:1 1 130px;height:34px}
+.team-workspace-sidebar .dbt-explorer-toolbar select{font-size:11px;max-width:94px;padding:6px}
+.team-workspace-sidebar .dbt-explorer-toolbar>span{width:100%;text-align:right;font-size:10px}
+.team-workspace-sidebar .dbt-explorer-tree{max-height:min(39dvh,420px);min-height:80px;padding:7px 0;overflow:auto}
+.team-workspace-sidebar .dbt-tree-row{min-height:30px}
+.team-workspace-sidebar .dbt-tree-file{font-size:11px;padding-top:6px;padding-bottom:6px;border-radius:5px;min-height:29px}
+.team-workspace-sidebar .dbt-tree-file.selected{background:#e9f7ef;color:#087c4a;font-weight:650}
+.team-workspace-sidebar .dbt-tree-folder{font-size:11px}
+.team-sidebar-semantic{margin-top:12px;padding-top:6px;border-top:1px solid #e1ebe4}
+.team-workspace-sidebar .team-semantic-list{max-height:min(22dvh,240px)}
+.team-sidebar-hint{font-size:11px;color:#829488;line-height:1.5;margin:10px 5px}
+.team-sidebar-bottom{margin-top:15px;border-top:1px solid #e4eee7;padding-top:8px}
+.team-main-content .project-connect-screen{padding:4px 0 45px;min-height:0;background:transparent}
+.team-main-content .project-connect-heading,
+.team-main-content .project-connect-diagram,
+.team-main-content .project-connect-panel,
+.team-main-content .project-connect-footnote{max-width:none}
+.team-main-content .team-editor{max-width:none;padding:4px 0 42px}
+.team-main-content .team-editor-form{max-width:none}
+@media(max-width:950px){
+  .team-workspace-shell .team-workspace-sidebar{width:260px;max-width:260px;padding-left:12px;padding-right:12px}
+  .team-workspace-shell .team-main-content{padding:15px}
+}
+@media(max-width:700px){
+  .team-workspace-shell{display:flex;flex-direction:column}
+  .team-workspace-shell .team-workspace-sidebar{width:100%;max-width:none;border-right:0;border-bottom:1px solid #d9e3dd;padding:13px 16px}
+  .team-workspace-shell.workspace-sidebar-collapsed .team-workspace-sidebar{width:100%;padding:10px 16px}
+  .team-workspace-shell .team-workspace-sidebar .dbt-explorer-tree{max-height:220px}
+  .team-workspace-shell .team-main-content{padding:15px}
+  .team-main-content .team-dashboard-actions{width:100%}
+  .team-main-content .team-dashboard-actions button{flex:1}
+}
