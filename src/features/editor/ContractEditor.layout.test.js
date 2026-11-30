@@ -49,7 +49,7 @@ test('CDO authoring form uses compact controls without affecting the canvas',()=
   assert.match(css,/height:33px/)
   assert.match(css,/height:min\(68dvh,690px\)/)
   assert.ok(editor.includes('placeholder="Optional business purpose (description in YAML)"'))
-  assert.match(editor,/Child descriptions remain editor-only/)
+  assert.match(editor,/Inherited contracts use a strict name, version, uses and include schema/)
 })
 
 test('derived metric controls fit inside their table cells rather than overlapping description',()=>{
