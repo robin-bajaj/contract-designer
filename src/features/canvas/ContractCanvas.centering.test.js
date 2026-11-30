@@ -8,7 +8,7 @@ const source = readFileSync(fileURLToPath(new URL('./ContractCanvas.jsx', import
 test('canvas fits and centers on opening and when loaded graph changes', () => {
   assert.match(source, /useLayoutEffect\(\(\) => \{\s*manuallyPositioned\.current = false\s*centerAtRef\.current\(\)/)
   assert.match(source, /\}, \[ids\]\)/)
-  assert.match(source, /if \(width <= 0 \|\| height <= 0\) return/)
+  assert.match(source, /fitCenteredView\(positions, width, height, NODE_WIDTH, NODE_HEIGHT\)/)
 })
 test('viewport resizes recenter before interaction, not after pan and zoom', () => {
   assert.match(source, /new ResizeObserver\(\(\) => \{\s*if \(!manuallyPositioned\.current\) centerAtRef\.current\(\)/)
