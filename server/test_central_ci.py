@@ -97,7 +97,7 @@ class CentralValidationTests(unittest.TestCase):
                 (Path(cwd) / "target/manifest.json").write_text("{}")
             return "ok"
         env = {key: "dummy" for key in ("DBT_PG_HOST", "DBT_PG_USER", "DBT_PG_PASSWORD", "DBT_PG_DBNAME")}
-        with patch("server.central_ci.project_connections.connection_for", return_value=CONNECTION), \\
+        with patch("server.central_ci.project_connections.connection_for", return_value=CONNECTION), \
              patch("server.central_ci.shutil.which", return_value="/usr/local/bin/dbt"):
             result = central_ci.validate_pr(
                 "team-risk", "example/models", SHA,
