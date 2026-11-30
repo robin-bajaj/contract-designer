@@ -66,7 +66,7 @@ test('user selected public repository and branch load that specific contracts ca
       return {ok:true,json:async()=>[{type:'file',name:'position.yml'}]}
     }
     if (url === 'https://raw.githubusercontent.com/example/contracts/feature/new/contracts/position.yml') {
-      return {ok:true,text:async()=> 'name: cdo.position\\nversion: 1\\nattributes: []\\nmetrics: []\\n'}
+      return {ok:true,text:async()=> 'name: cdo.position\nversion: 1\nattributes: []\nmetrics: []\n'}
     }
     throw Error('Unexpected URL: ' + url)
   }
@@ -78,7 +78,7 @@ test('user selected public repository and branch load that specific contracts ca
 
 test('authenticated source reads private contract YAML without exposing token to CDN', async () => {
   const calls = []
-  const content = Buffer.from('name: cdo.all\\nversion: 1\\nattributes: []\\nmetrics: []\\n').toString('base64')
+  const content = Buffer.from('name: cdo.all\nversion: 1\nattributes: []\nmetrics: []\n').toString('base64')
   const fake = async (url, options) => {
     calls.push({url, options})
     if (url.endsWith('/contents/contracts?ref=main')) return {ok:true,json:async()=>[{name:'all.yml',type:'file'}]}
