@@ -5,12 +5,13 @@ import {fileURLToPath} from 'node:url'
 
 const read=path=>readFileSync(fileURLToPath(new URL(path,import.meta.url)),'utf8')
 const dashboard=read('./TeamWorkspace.jsx')
+const frame=read('./TeamWorkspaceFrame.jsx')
 const editor=read('./TeamModelEditor.jsx')
 const staging=read('./LiveStagingStatus.jsx')
 
 test('Team A/C dashboard uses connected project explorer without configuration paths',()=>{
-  assert.match(dashboard,/CONNECTED DBT PROJECT/)
-  assert.match(dashboard,/dbt-studio-sidebar/)
+  assert.match(frame,/Connected dbt Project/)
+  assert.match(frame,/team-workspace-sidebar/)
   assert.match(dashboard,/dbt-studio-main/)
   assert.match(dashboard,/read-only/)
   assert.doesNotMatch(dashboard,/Portal models and drafts/)
