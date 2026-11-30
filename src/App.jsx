@@ -196,7 +196,7 @@ function App() {
           <button type="button" className={view === 'composition' ? 'active' : ''} aria-current={view === 'composition' ? 'page' : undefined} onClick={() => setView('composition')}><GitBranch size={16}/> Enterprise Composition</button>
         </nav>}
         {notice && <div className="notice"><CircleAlert size={16}/><span>{notice}</span><button className="icon-quiet" onClick={() => setNotice('')}><X size={15}/></button></div>}
-        {view === 'composition' ? <CompositionDesigner githubToken={githubToken} setGithubToken={setGithubToken} onBack={() => setView('canvas')}/> : view === 'canvas' ? <>
+        {view === 'composition' ? <CompositionDesigner githubToken={githubToken} onConnectGitHub={() => { setSourceOpen(true); setSidebarCollapsed(false); setNotice('Connect GitHub in the repository settings in the left panel (Contents and Pull requests: Read/Write).') }} onBack={() => setView('canvas')}/> : view === 'canvas' ? <>
           <div className="page-head"><h1>Contract Inheritance Graph</h1></div>
           <div className="graph-area"><ContractCanvas contracts={cards} onOpen={open} onCreateStandalone={() => addContract(false)} onCreateChild={parent => addContract(true, parent)}/></div>
         </> : active ? <ContractEditor
