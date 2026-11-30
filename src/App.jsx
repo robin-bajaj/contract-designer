@@ -59,6 +59,10 @@ function App() {
   useEffect(() => { syncGitHub('', true) }, []) // Load approved main-branch contracts on startup.
   const publish = async () => {
     if (!active || publishing) return
+    if (sourceConfig.repository !== GOVERNANCE_REPO || sourceConfig.branch !== 'main') {
+      setNotice(`Publishing requires the official governance source (${GOVERNANCE_REPO}, main). Switch the source before publishing.`)
+      return
+    }
     const errors = validateContract(active, contracts)
     setValidation(errors)
     if (errors.length) { setNotice('Resolve validation issues before submitting a pull request.'); return }
