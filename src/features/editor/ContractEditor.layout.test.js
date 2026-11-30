@@ -54,3 +54,11 @@ test('derived metric controls fit inside their table cells rather than overlappi
   assert.match(editor,/Expression \/ attribute/)
   assert.match(editor,/Aggregation \/ inputs/)
 })
+
+test('metric editor offers derived formula metric insertion without redundant input heading',()=>{
+  assert.match(editor,/Insert metric into formula/)
+  assert.match(editor,/aria-label=\{`Metric \$\{i\+1\} insert input metric\`\}/)
+  assert.doesNotMatch(editor,/<label>Input metrics/)
+  assert.match(css,/\.editor-split-layout \.metric-table\{container-type:inline-size;overflow:visible\}/)
+  assert.match(css,/@container \(max-width:750px\)/)
+})
