@@ -16,7 +16,7 @@ import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
-from . import team_portal, dbt_cloud, project_connections, project_snapshot, validation_diagnostics, team_registry, github_app_ci, central_ci_queue
+from . import team_portal, dbt_cloud, project_connections, database_connections, project_snapshot, validation_diagnostics, team_registry, github_app_ci, central_ci_queue
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("FAST_VALIDATE_PORT", "8765"))
@@ -282,6 +282,7 @@ def validate_dbt(payload: object, *, runner=run_command) -> dict:
 ONBOARDING_PATHS = frozenset({
     "/api/lead/dbt/projects", "/api/lead/dbt/preview", "/api/lead/dbt/connect",
     "/api/lead/github/connect", "/api/lead/github/disconnect",
+    "/api/lead/database/test", "/api/lead/database/connect", "/api/lead/database/disconnect",
     "/api/teams/register",
     "/api/team-models/publish",
 })
@@ -343,6 +344,7 @@ class Handler(BaseHTTPRequestHandler):
                    "/api/lead/dbt/projects",
                    "/api/lead/dbt/preview", "/api/lead/dbt/connect",
                    "/api/lead/github/connect", "/api/lead/github/disconnect",
+                   "/api/lead/database/test", "/api/lead/database/connect", "/api/lead/database/disconnect",
                    "/api/teams/register"}
         if path not in allowed:
             self.send_error(404)
@@ -377,6 +379,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"ok": True, **project_connections.connect_github_token(payload.get("role"), payload.get("token"))})
             elif path == "/api/lead/github/disconnect":
                 self.send_json(200, {"ok": True, **project_connections.disconnect_github_token(payload.get("role"))})
+            elif path == "/api/lead/database/test":
+                self.send_json(200, database_connections.test(payload.get("role"), payload))
+            elif path == "/api/lead/database/connect":
+                self.send_json(200, {"ok": True, "connection": database_connections.save(payload.get("role"), payload)})
+            elif path == "/api/lead/database/disconnect":
+                self.send_json(200, {"ok": True, "connection": database_connections.disconnect(payload.get("role"))})
             elif path == "/api/lead/dbt/projects":
                 result = project_connections.preview_account(
                     payload.get("role"), payload)
@@ -455,6 +463,9 @@ class Handler(BaseHTTPRequestHandler):
                     "projectConnectionAvailable": dbt_cloud.configured(),
                     "remoteRunsEnabled": os.environ.get("DBT_CLOUD_ENABLE_RUNS") == "1",
                 })
+            elif path == "/api/lead/database/status":
+                role = parse_qs(parsed.query).get("role", [""])[0]
+                self.send_json(200, {"ok": True, "connection": database_connections.status(role)})
             elif path == "/api/lead/github/status":
                 role = parse_qs(parsed.query).get("role", [""])[0]
                 self.send_json(200, {"ok": True, **project_connections.github_connection_status(role)})

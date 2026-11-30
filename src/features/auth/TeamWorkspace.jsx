@@ -197,7 +197,9 @@ export default function TeamWorkspace({ role, roleOptions = ROLE_OPTIONS }) {
     files={discoveredFiles} openedPath={openedFile?.path}
     catalogLoading={catalogLoading} catalogError={catalogError}
     creating={creating} connecting={connecting}
-    onOpenFile={openSidebarFile} onCreateModel={createModel}
+    onOpenFile={openSidebarFile}
+    onShowProject={() => { setConnecting(false); setCreating(false); setEditing(null); setOpenedFile(null) }}
+    onCreateModel={createModel}
     onRefresh={refreshWorkspace} onManageConnections={manageConnections}>
     {content}
   </TeamWorkspaceFrame>
