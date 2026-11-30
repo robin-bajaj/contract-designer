@@ -102,7 +102,7 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
     const element = viewport.current
     if (!element || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => {
-      if (!manuallyPositioned.current) centerAtRef.current(1)
+      if (!manuallyPositioned.current) centerAtRef.current()
     })
     observer.observe(element)
     return () => observer.disconnect()
