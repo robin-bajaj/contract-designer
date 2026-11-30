@@ -1,13 +1,12 @@
 import { metricAggregationError } from './dbtOptions.js'
 
 export function toContractDocument(contract) {
-  const out = { name: contract.name, version: Number(contract.version) || 1 }
-  // The current CDO registry accepts top-level description on standalone contracts.
-  // Child contracts use a strict name/version/uses/include schema for now.
-  if (!contract.uses) {
-    // Show the same top-level field in both the form and the live YAML,
-    // including an intentionally empty description.
-    out.description = typeof contract.description === 'string' ? contract.description : ''
+  // Keep the same contract identity and description fields, in the same order,
+  // for both standalone and inherited contracts.
+  const out = {
+    name: contract.name,
+    version: Number(contract.version) || 1,
+    description: typeof contract.description === 'string' ? contract.description : '',
   }
   if (contract.uses) {
     out.uses = { name: contract.uses.name, version: Number(contract.uses.version) || 1 }
@@ -75,11 +74,13 @@ export function validateContract(contract, contracts) {
  */
 export function fromContractDocument(doc, existingId) {
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) throw Error('YAML must contain one contract mapping.')
-  const allowed = doc.uses ? ['name','version','uses','include'] : ['name','version','description','attributes','metrics']
+  const allowed = doc.uses ? ['name','version','description','uses','include'] : ['name','version','description','attributes','metrics']
   const unknown = Object.keys(doc).filter(k => !allowed.includes(k))
   if (unknown.length) throw Error('Unsupported contract YAML properties: ' + unknown.join(', '))
   if (typeof doc.name !== 'string' || !Number.isSafeInteger(doc.version) || doc.version < 1)
     throw Error('Contract name and positive integer version are required.')
+  if (doc.description !== undefined && typeof doc.description !== 'string')
+    throw Error('Contract description must be text.')
   if (doc.uses) {
     if (Object.keys(doc.uses).some(k => !['name','version'].includes(k)) ||
         typeof doc.uses.name !== 'string' || !Number.isSafeInteger(doc.uses.version))

@@ -36,15 +36,31 @@ test('standalone contract description is included in live YAML and changes with 
   assert.equal(updated.description,'Updated business meaning')
 })
 
-test('blank standalone descriptions remain visible and child YAML stays compatible with strict registry schema', () => {
+test('child and standalone descriptions appear in live YAML, round-trip and preserve field order', () => {
   const standalone = {name:'cdo.all',version:2,description:'   ',attributes:[],metrics:[]}
   assert.equal(toContractDocument(standalone).description, '   ')
   const child = {
-    name:'cdo.position',version:1,description:'Local editor description',
+    name:'cdo.position',version:1,description:'Business-owned position concept',
     uses:{name:'cdo.all',version:1},include:{attributes:['position_id'],metrics:[]},
     attributes:[],metrics:[],
   }
-  assert.deepEqual(Object.keys(toContractDocument(child)).sort(),['include','name','uses','version'])
+  const generated = toContractDocument(child)
+  assert.deepEqual(Object.keys(generated), ['name','version','description','uses','include'])
+  assert.equal(generated.description, 'Business-owned position concept')
+  const roundTrip = fromContractDocument(yaml.load(yaml.dump(generated)), 'child-id')
+  assert.equal(roundTrip.description, child.description)
+  assert.deepEqual(toContractDocument(roundTrip), generated)
+  const edited = fromContractDocument({...generated, description:'Revised business meaning'}, 'child-id')
+  assert.equal(toContractDocument(edited).description, 'Revised business meaning')
+  assert.throws(() => fromContractDocument({...generated,description:9}, 'child-id'), /description must be text/)
+})
+
+test('legacy child without description can be loaded and edited with empty description', () => {
+  const legacy = { name:'cdo.counterparty',version:1,uses:{name:'cdo.all',version:1},
+    include:{attributes:['counterparty_id'],metrics:[]} }
+  const loaded = fromContractDocument(legacy, 'child-id')
+  assert.equal(loaded.description, '')
+  assert.equal(toContractDocument(loaded).description, '')
 })
 
 test('editable CDO YAML round trips definitions and rejects unsupported keys', () => {
