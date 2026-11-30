@@ -15,7 +15,7 @@ function makeTree(paths) {
   return root
 }
 
-function TreeFolder({node,depth=0,filterActive,onOpen,onCreate}) {
+function TreeFolder({node,depth=0,filterActive,onOpen,onCreate,activePath}) {
   const [expanded,setExpanded] = useState(depth < 3)
   const isOpen = filterActive || expanded
   return <div>
@@ -29,9 +29,9 @@ function TreeFolder({node,depth=0,filterActive,onOpen,onCreate}) {
     </div>}
     {isOpen && <>
       {[...node.folders.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(child=>
-        <TreeFolder key={child.name} node={child} depth={depth+1} filterActive={filterActive} onOpen={onOpen} onCreate={onCreate}/>)}
+        <TreeFolder key={child.name} node={child} depth={depth+1} filterActive={filterActive} onOpen={onOpen} onCreate={onCreate} activePath={activePath}/>)}
       {node.files.sort((a,b)=>a.name.localeCompare(b.name)).map(file=>
-        <button key={file.path} type="button" className="dbt-tree-file" style={{paddingLeft:8+depth*17}}
+        <button key={file.path} type="button" className={"dbt-tree-file" + (activePath === file.path ? " selected" : "")} aria-current={activePath === file.path ? "page" : undefined} style={{paddingLeft:8+depth*17}}
           onClick={()=>onOpen(file.path)} title={'Open '+file.path}>
           {/\.(yml|yaml|json)$/.test(file.name)?<FileJson size={15}/>: /\.(sql|py|sh)$/.test(file.name)?<FileCode2 size={15}/>:<FileText size={15}/>}
           <span>{file.name}</span><span className="dbt-tree-open">Open</span>
@@ -40,7 +40,7 @@ function TreeFolder({node,depth=0,filterActive,onOpen,onCreate}) {
   </div>
 }
 
-export default function ProjectFileTree({paths=[],onOpen,onCreate}) {
+export default function ProjectFileTree({paths=[],onOpen,onCreate,activePath}) {
   const [search,setSearch] = useState('')
   const [filter,setFilter] = useState('all')
   const visible = useMemo(()=>paths.filter(path=>
@@ -58,7 +58,7 @@ export default function ProjectFileTree({paths=[],onOpen,onCreate}) {
       <span>{visible.length} files</span>
     </div>
     <div className="dbt-explorer-tree">
-      {visible.length ? <TreeFolder key={search+'-'+filter} node={tree} filterActive={Boolean(search||filter!=='all')} onOpen={onOpen} onCreate={onCreate}/> :
+      {visible.length ? <TreeFolder key={search+'-'+filter} node={tree} filterActive={Boolean(search||filter!=='all')} onOpen={onOpen} onCreate={onCreate} activePath={activePath}/> :
         <p>No matching project files.</p>}
     </div>
   </div>
