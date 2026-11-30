@@ -10,15 +10,15 @@ export default function PublishPanel({ contract, token, onPublish, onConnectGitH
   const connected = Boolean(token?.trim())
   return <section className="github-publish-panel github-publish-compact" aria-label="GitHub publishing">
     <div className="github-publish-summary">
-      <div><strong>Publish for review</strong><p className="muted">${GOVERNANCE_REPO} · ${path}</p></div>
+      <div><strong>Publish for review</strong><p className="muted">{GOVERNANCE_REPO} · {path}</p></div>
       <div className="github-publish-controls">
         {!connected && <button type="button" className="outline" onClick={onConnectGitHub}><LockKeyhole size={15}/> Connect GitHub</button>}
         <button type="button" className="primary" onClick={onPublish} disabled={isPublishing || !connected || !validIdentity}>
-          <GitBranch size={16}/>${isPublishing ? 'Creating PR...' : 'Create pull request'}
+          <GitBranch size={16}/>{isPublishing ? 'Creating PR...' : 'Create pull request'}
         </button>
       </div>
     </div>
     {!connected && <small className="muted">Public contracts load without a token. To publish, connect GitHub from the repository settings in the left panel (Contents and Pull requests: Read/Write).</small>}
-    {pullRequest && <p><a href={pullRequest.url} target="_blank" rel="noopener noreferrer">Open pull request #${pullRequest.number}</a></p>}
+    {pullRequest && <p><a href={pullRequest.url} target="_blank" rel="noopener noreferrer">Open pull request #{pullRequest.number}</a></p>}
   </section>
 }
