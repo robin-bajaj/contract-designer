@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft, Check, CheckCircle2, CircleAlert, ClipboardCopy, Code2,
-  Download, GitPullRequest, LockKeyhole, RotateCcw, X,
+  Download, GitPullRequest, LockKeyhole, Plus, RotateCcw, X,
 } from 'lucide-react'
 import {
   COMPOSITION_PATH, COMPOSITION_REPO, CORE_ATTRIBUTES, ENTERPRISE_METRICS,
-  loadComposition, validateComposition, selectionYaml, parseSelectionYaml, publishCompositionPR,
+  loadComposition, validateComposition, selectionYaml, parseSelectionYaml, publishCompositionPR, compositionPath,
 } from '../../services/github/compositionRegistry.js'
 
 const blank = () => ({
@@ -29,13 +29,16 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
   const [loaded, setLoaded] = useState(null)
   const [selection, setSelection] = useState(blank)
   const [yamlText, setYamlText] = useState(() => selectionYaml(blank()))
-  const [yamlIssue, setYamlIssue] = useState('')
   const [showYaml, setShowYaml] = useState(true)
   const [copyState, setCopyState] = useState('idle')
   const [loading, setLoading] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [error, setError] = useState('')
   const [pr, setPR] = useState(null)
+  const [compositionFile, setCompositionFile] = useState(COMPOSITION_PATH)
+  const [selectedFile, setSelectedFile] = useState(COMPOSITION_PATH)
+  const [compositionFiles, setCompositionFiles] = useState([COMPOSITION_PATH])
+  const [isNew, setIsNew] = useState(false)
   const [repo, setRepo] = useState('robin-bajaj/federated-semantic-poc')
   const [ref, setRef] = useState('generated/production')
   const copyTimeout = useRef(null)
@@ -46,45 +49,47 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
   )
   const usedNames = new Set(selection.sources.map(src => src.semantic_model))
   const connected = Boolean(githubToken?.trim())
+  const proposedPath = /^[A-Za-z_][A-Za-z0-9_]*$/.test(selection.name)
+    ? compositionPath(selection) : 'compositions/valid_name.yml'
 
   useEffect(() => () => { if (copyTimeout.current) clearTimeout(copyTimeout.current) }, [])
 
   const update = next => {
     setSelection(next)
     setYamlText(selectionYaml(next))
-    setYamlIssue('')
     setCopyState('idle')
     setPR(null)
   }
-  const load = async () => {
+  const load = async ({ file = compositionFile, preserveDraft = false } = {}) => {
     setLoading(true)
     setError('')
     setPR(null)
     try {
-      const result = await loadComposition({ token: githubToken, repo, ref })
-      const next = result.selection || blank()
-      // Reject unexpected YAML structures instead of dropping source definitions.
-      const normalized = parseSelectionYaml(selectionYaml(next))
+      const result = await loadComposition({ token: githubToken, repo, ref, compositionFile: file })
+      const normalized = parseSelectionYaml(selectionYaml(result.selection || blank()))
       setLoaded(result)
-      setSelection(normalized)
-      setYamlText(selectionYaml(normalized))
-      setYamlIssue('')
+      setCompositionFiles(result.compositionFiles.length ? result.compositionFiles : [COMPOSITION_PATH])
+      if (!preserveDraft) {
+        setSelection(normalized)
+        setYamlText(selectionYaml(normalized))
+        setCompositionFile(file)
+        setSelectedFile(file)
+        setIsNew(false)
+      }
     } catch (err) { setError(err.message) }
     finally { setLoading(false) }
   }
-  useEffect(() => { load() }, []) // Refresh explicitly so changing source fields never resets a draft.
+  useEffect(() => { load() }, [])
 
-  const editYaml = text => {
-    setYamlText(text)
-    setCopyState('idle')
-    setPR(null)
-    try {
-      const candidate = parseSelectionYaml(text)
-      const issues = loaded ? validateComposition(candidate, models) : ['Discover source models before editing the selection.']
-      if (issues.length) throw Error(issues.join('\n'))
-      setSelection(candidate)
-      setYamlIssue('')
-    } catch (err) { setYamlIssue(err.message) }
+  const createNew = () => {
+    const taken = new Set(compositionFiles)
+    const stem = 'cdo_enterprise_positions_new'
+    let name = stem, suffix = 2
+    while (taken.has('compositions/' + name + '.yml')) name = stem + '_' + suffix++
+    update({ ...blank(), name })
+    setIsNew(true)
+    setError('')
+    setShowYaml(true)
   }
 
   const chooseModel = (model, active) => {
@@ -118,7 +123,7 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
     copyTimeout.current = setTimeout(() => setCopyState('idle'), 1600)
   }
   const publish = async () => {
-    if (!loaded || yamlIssue || errors.length || !connected || publishing) return
+    if (!loaded || errors.length || !connected || publishing) return
     setPublishing(true)
     setError('')
     setPR(null)
@@ -129,8 +134,8 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
     finally { setPublishing(false) }
   }
   const exportSelection = () => {
-    if (!loaded || yamlIssue || errors.length) return
-    exportYaml(COMPOSITION_PATH.split('/').pop(), yamlText)
+    if (!loaded || errors.length) return
+    exportYaml(proposedPath.split('/').pop(), yamlText)
   }
 
   return <section className="composition-workspace">
