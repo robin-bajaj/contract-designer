@@ -25,7 +25,7 @@ const exportYaml = (name, contents) => {
 }
 
 /** Composition uses the same left-side form and right-side Live YAML layout as contract editing. */
-export default function CompositionDesigner({ githubToken, onConnectGitHub, onBack, initialFile = COMPOSITION_PATH, createRequest = 0, onCatalogChange }) {
+export default function CompositionDesigner({ githubToken, onConnectGitHub, onBack, initialFile = COMPOSITION_PATH, openRequest = 0, createRequest = 0, onCreateHandled, onCatalogChange }) {
   const [loaded, setLoaded] = useState(null)
   const [selection, setSelection] = useState(blank)
   const [yamlText, setYamlText] = useState(() => selectionYaml(blank()))
@@ -36,7 +36,6 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
   const [error, setError] = useState('')
   const [pr, setPR] = useState(null)
   const [compositionFile, setCompositionFile] = useState(initialFile)
-  const [selectedFile, setSelectedFile] = useState(initialFile)
   const [compositionFiles, setCompositionFiles] = useState([COMPOSITION_PATH])
   const [isNew, setIsNew] = useState(false)
   const [repo, setRepo] = useState('robin-bajaj/federated-semantic-poc')
@@ -74,14 +73,15 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
         setSelection(normalized)
         setYamlText(selectionYaml(normalized))
         setCompositionFile(file)
-        setSelectedFile(file)
         setIsNew(false)
       }
     } catch (err) { setError(err.message) }
     finally { setLoading(false) }
   }
-  useEffect(() => { load({ file: initialFile }) }, [initialFile])
-  useEffect(() => { if (createRequest > 0) createNew() }, [createRequest])
+  useEffect(() => { load({ file: initialFile, preserveDraft: createRequest > 0 }) }, [initialFile, openRequest])
+  useEffect(() => {
+    if (createRequest > 0) { createNew(); onCreateHandled?.() }
+  }, [createRequest])
 
   const createNew = () => {
     const taken = new Set(compositionFiles)
@@ -144,12 +144,6 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
     <div className="editor-actions">
       <button type="button" className="outline" onClick={onBack}><ArrowLeft size={16}/> Back to Contracts</button>
       <div className="composition-workspace-actions">
-        <label>Saved Compositions
-          <select aria-label="Saved compositions" value={selectedFile} onChange={event => setSelectedFile(event.target.value)}>
-            {compositionFiles.map(file => <option value={file} key={file}>{file.split('/').pop()}</option>)}
-          </select>
-        </label>
-        <button type="button" className="outline" disabled={loading} onClick={() => load({ file: selectedFile })}>Open</button>
         <button type="button" className="primary" onClick={createNew}><Plus size={15}/> Create Composition</button>
         {!showYaml && <button type="button" className="outline" onClick={() => setShowYaml(true)}><Code2 size={16}/> Show YAML preview</button>}
       </div>
