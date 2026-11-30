@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Focus, Minus, Plus, Move, Eye, GitBranch } from 'lucide-react'
 import { canvasContextAction, positionCanvasMenu } from './canvasActions.js'
 import { createLineageLayout, lineageEdgesFromRects, NODE_WIDTH, NODE_HEIGHT } from './lineage.js'
+import { fitCenteredView } from './fitCenteredView.js'
 
 const MIN_SCALE = 0.4
 const MAX_SCALE = 2
@@ -65,31 +66,37 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides)) } catch { /* optional */ }
   }, [overrides])
 
-  const centerAt = useCallback((scale = 1) => {
+  const centerAt = useCallback((requestedScale = null) => {
     if (!viewport.current) return
     const { width, height } = viewport.current.getBoundingClientRect()
-    if (width <= 0 || height <= 0) return // Wait until the canvas has a real size.
+    const fitted = fitCenteredView(positions, width, height, NODE_WIDTH, NODE_HEIGHT)
+    if (!fitted) return
+    // Opening and Center use the scale required to show the whole graph.
+    // Explicit zoom controls still allow users to return to 100% or zoom in.
+    if (requestedScale === null) {
+      setView(fitted)
+      return
+    }
     const pts = Object.values(positions)
-    if (!pts.length) { setView({ x: 0, y: 0, scale }); return }
     const left = Math.min(...pts.map(p => p.x))
     const top = Math.min(...pts.map(p => p.y))
     const right = Math.max(...pts.map(p => p.x + NODE_WIDTH))
     const bottom = Math.max(...pts.map(p => p.y + NODE_HEIGHT))
     setView({
-      x: (width - (left + right) * scale) / 2,
-      y: (height - (top + bottom) * scale) / 2,
-      scale,
+      x: (width - (left + right) * requestedScale) / 2,
+      y: (height - (top + bottom) * requestedScale) / 2,
+      scale: requestedScale,
     })
   }, [positions])
   const centerAtRef = useRef(centerAt)
   centerAtRef.current = centerAt
-  // Center at 100% before first paint whenever the canvas opens or the
+  // Fit the full graph before first paint whenever the canvas opens or the
   // loaded contract set changes. ResizeObserver handles initial flex layout,
   // font/layout shifts and sidebar resizing without stealing manually panned views.
   const ids = contracts.map(c => c.id).join('|')
   useLayoutEffect(() => {
     manuallyPositioned.current = false
-    centerAtRef.current(1)
+    centerAtRef.current()
   }, [ids])
   useEffect(() => {
     const element = viewport.current
@@ -203,7 +210,7 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
       <button type="button" data-tooltip="Zoom out · reduce scale" aria-label="Zoom out" onClick={() => zoomAt(1 / 1.2, (viewport.current?.clientWidth || 800) / 2, (viewport.current?.clientHeight || 550) / 2)}><Minus size={17}/></button>
       <span className="zoom-level" data-tooltip="Current zoom level" tabIndex={0} aria-label={`Canvas zoom ${Math.round(view.scale * 100)} percent`}>{Math.round(view.scale * 100)}%</span>
       <button type="button" data-tooltip="Zoom in · increase scale" aria-label="Zoom in" onClick={() => zoomAt(1.2, (viewport.current?.clientWidth || 800) / 2, (viewport.current?.clientHeight || 550) / 2)}><Plus size={17}/></button>
-      <button type="button" data-tooltip="Center canvas at 100% · preserves card positions" aria-label="Center canvas at 100%" onClick={() => { manuallyPositioned.current = false; centerAt(1) }}><Focus size={16}/></button>
+      <button type="button" data-tooltip="Fit and center all contracts · preserves card positions" aria-label="Fit and center canvas" onClick={() => { manuallyPositioned.current = false; centerAt() }}><Focus size={16}/></button>
     </div>
     <div className="canvas-viewport" ref={viewport} onPointerDown={e => start(e, 'pan')} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onContextMenu={e => openContext(e, 'pan')} aria-label="Interactive contract lineage canvas" tabIndex={0} onKeyDown={e => openKeyboardContext(e, 'pan')}>
       <div className="canvas-world" style={{ width: bounds.width, height: bounds.height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
