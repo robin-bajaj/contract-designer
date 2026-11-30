@@ -7,6 +7,11 @@ export const CORE_ATTRIBUTES = ['position_id', 'report_date', 'profit_loss']
 export const ENTERPRISE_METRICS = ['cdo_total_profit_loss', 'cdo_position_row_count']
 const ID = /^[A-Za-z_][A-Za-z0-9_]*$/
 const FALLBACK = 'generated/production'
+export const DEFAULT_COMPOSITION_NAME = 'cdo_enterprise_positions'
+export function compositionPath(selection) {
+  if (!ID.test(selection?.name || '')) throw Error('Composition Name must be a valid identifier.')
+  return selection.name === DEFAULT_COMPOSITION_NAME ? COMPOSITION_PATH : `compositions/${selection.name}.yml`
+}
 
 function githubHeaders(token) {
   return { Accept: 'application/vnd.github+json', ...(token?.trim() ? { Authorization: 'Bearer ' + token.trim() } : {}) }
@@ -60,7 +65,7 @@ export function discoverModels(files) {
   })
 }
 
-export async function loadComposition({ token = '', fetchImpl = fetch, repo = MODELS_REPO, ref = FALLBACK } = {}) {
+export async function loadComposition({ token = '', fetchImpl = fetch, repo = MODELS_REPO, ref = FALLBACK, compositionFile = COMPOSITION_PATH } = {}) {
   const tree = await github('/repos/' + repo + '/git/trees/' + encodeURIComponent(ref) + '?recursive=1', token, fetchImpl)
   if (tree.truncated) throw Error('Repository tree is truncated; cannot safely discover all semantic models.')
   const paths = (tree.tree || []).filter(entry => entry.type === 'blob' &&
@@ -70,15 +75,20 @@ export async function loadComposition({ token = '', fetchImpl = fetch, repo = MO
     const file = await github('/repos/' + repo + '/contents/' + path + '?ref=' + encodeURIComponent(ref), token, fetchImpl)
     return { path, text: decodeBase64(file.content) }
   }))
-  const selectionFile = await github('/repos/' + COMPOSITION_REPO + '/contents/' + COMPOSITION_PATH + '?ref=main', token, fetchImpl)
+  if (!/^compositions\/[A-Za-z0-9_]+\.ya?ml$/.test(compositionFile)) throw Error('Invalid composition file path.')
+  const selectionFile = await github('/repos/' + COMPOSITION_REPO + '/contents/' + compositionFile + '?ref=main', token, fetchImpl)
+  const directory = await github('/repos/' + COMPOSITION_REPO + '/contents/compositions?ref=main', token, fetchImpl)
+  if (!Array.isArray(directory)) throw Error('Expected a directory of composition files.')
+  const compositionFiles = directory.filter(file => file.type === 'file' && /^compositions\/[A-Za-z0-9_]+\.ya?ml$/.test(file.path)).map(file => file.path).sort()
   return { models: discoverModels(documents), selection: yaml.load(decodeBase64(selectionFile.content)),
-    governanceSha: selectionFile.sha, sourceRef: ref, sourceRepo: repo }
+    compositionFiles, compositionFile, governanceSha: selectionFile.sha, sourceRef: ref, sourceRepo: repo }
 }
 
 export function validateComposition(selection, models) {
   const errors = []
-  if (selection?.name !== 'cdo_enterprise_positions' || selection?.contract?.name !== 'cdo.position' ||
-      selection?.contract?.version !== 1) errors.push('Unsupported enterprise Position contract.')
+  if (!ID.test(selection?.name || '')) errors.push('Composition Name must start with a letter or underscore and contain only letters, digits or underscores.')
+  if (selection?.contract?.name !== 'cdo.position' || selection?.contract?.version !== 1)
+    errors.push('Only cdo.position version 1 is supported by the current Enterprise Position composer.')
   if (!selection?.sources?.length) errors.push('Select at least one source semantic model.')
   const byName = new Map(models.map(model => [model.semantic_model, model]))
   const selectedNames = new Set(), teamNames = new Set(), metricNames = new Set()
@@ -150,24 +160,39 @@ export async function publishCompositionPR({ selection, models, token, fetchImpl
   if (errors.length) throw Error(errors.join('\n'))
   if (!token?.trim()) throw Error('Enter your GitHub token to create a governance PR.')
   const request = (path, options) => github(path, token, fetchImpl, options)
+  const path = compositionPath(selection)
   const base = await request('/repos/' + COMPOSITION_REPO + '/git/ref/heads/main')
-  const existing = await request('/repos/' + COMPOSITION_REPO + '/contents/' + COMPOSITION_PATH + '?ref=main')
-  const branch = 'composition/position-' + Date.now().toString(36)
+  const existingResponse = await fetchImpl('https://api.github.com/repos/' + COMPOSITION_REPO +
+    '/contents/' + path + '?ref=main', { headers: githubHeaders(token) })
+  let existingSha = null
+  if (existingResponse.ok) {
+    if (path !== COMPOSITION_PATH) {
+      throw Error('Composition ' + path + ' already exists. Choose a new Name; published compositions are not overwritten by new drafts.')
+    }
+    existingSha = (await existingResponse.json()).sha
+  } else if (existingResponse.status !== 404 || path === COMPOSITION_PATH) {
+    const body = await existingResponse.json().catch(() => ({}))
+    throw Error('Unable to check composition path (GitHub ' + existingResponse.status + '): ' + (body.message || 'Request failed'))
+  }
+  const branch = 'composition/' + selection.name.toLowerCase().replaceAll('_', '-') + '-' + Date.now().toString(36)
   await request('/repos/' + COMPOSITION_REPO + '/git/refs', {
     method: 'POST', body: JSON.stringify({ ref: 'refs/heads/' + branch, sha: base.object.sha }),
   })
-  await request('/repos/' + COMPOSITION_REPO + '/contents/' + COMPOSITION_PATH, {
+  await request('/repos/' + COMPOSITION_REPO + '/contents/' + path, {
     method: 'PUT', body: JSON.stringify({
-      message: 'feat(composition): propose reviewed enterprise Position selection',
-      content: encodeBase64(selectionYaml(selection)), sha: existing.sha, branch,
+      message: 'feat(composition): propose ' + selection.name + ' selection',
+      content: encodeBase64(selectionYaml(selection)),
+      ...(existingSha ? { sha: existingSha } : {}),
+      branch,
     }),
   })
   const pr = await request('/repos/' + COMPOSITION_REPO + '/pulls', {
     method: 'POST', body: JSON.stringify({
-      title: 'CDO composition: enterprise Position source and metric selection',
+      title: 'CDO composition: ' + selection.name,
       head: branch, base: 'main',
-      body: 'CDO-selected Position semantic implementations, attributes and metrics from the Contract Designer portal.\n\nReview governance composition tests before merge. Production release workflows pin a reviewed governance commit and must explicitly advance that pin after approval.',
+      body: 'CDO Position selection: ' + selection.name + '\nPath: ' + path +
+        '\n\nReview governance composition tests before merge. New compositions do not deploy automatically; configure their selection path in the release workflow when approved.',
     }),
   })
-  return { url: pr.html_url, number: pr.number }
+  return { url: pr.html_url, number: pr.number, path }
 }
