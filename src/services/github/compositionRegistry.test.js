@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { discoverModels, eligibleMetric, validateComposition, selectionYaml, CORE_ATTRIBUTES } from './compositionRegistry.js'
+import { discoverModels, eligibleMetric, validateComposition, selectionYaml, parseSelectionYaml, CORE_ATTRIBUTES } from './compositionRegistry.js'
 import yaml from 'js-yaml'
 
 const definitions = [{
@@ -55,4 +55,42 @@ test('source team labels must be unique across selected models', () => {
   const invalid = selection()
   invalid.sources.push({ ...invalid.sources[0] })
   assert.ok(validateComposition(invalid, models).some(e => e.includes('labels must be unique')))
+})
+
+
+test('two-way composition YAML edits round trip without changing the schema or model selections', () => {
+  const source = selection()
+  const parsed = parseSelectionYaml(selectionYaml(source))
+  assert.deepEqual(parsed, source)
+  parsed.sources[0].source_team = 'EQUITY'
+  parsed.enterprise_metrics = ['cdo_position_row_count']
+  assert.deepEqual(yaml.load(selectionYaml(parsed)), parsed)
+  assert.deepEqual(validateComposition(parsed, discoverModels(definitions)), [])
+})
+
+test('composition YAML parser preserves field order and rejects unknown or malformed properties', () => {
+  const selected = selection()
+  const parsed = parseSelectionYaml(selectionYaml(selected))
+  assert.deepEqual(Object.keys(parsed), ['name', 'contract', 'sources', 'enterprise_metrics'])
+  assert.deepEqual(Object.keys(parsed.sources[0]), ['semantic_model', 'source_team', 'include'])
+  assert.throws(() => parseSelectionYaml('name: ['), /YAMLException|unexpected|missed|end of the stream/i)
+  assert.throws(() => parseSelectionYaml(yaml.dump({...selected, made_up: true})), /requires name, contract/)
+  assert.throws(() => parseSelectionYaml(yaml.dump({...selected, sources: [{
+    ...selected.sources[0], include: {attributes: 'position_id', metrics: []},
+  }]})), /Each source requires/)
+  assert.throws(() => parseSelectionYaml(yaml.dump({...selected, enterprise_metrics: [123]})), /requires name, contract/)
+})
+
+test('composition YAML selection validation enforces pinned contract and required fields', () => {
+  const models = discoverModels(definitions)
+  const changedContract = parseSelectionYaml(selectionYaml({
+    ...selection(), contract: {name: 'cdo.another', version: 1},
+  }))
+  assert.ok(validateComposition(changedContract, models).some(e => e.includes('Unsupported enterprise Position contract')))
+  const missingCore = parseSelectionYaml(selectionYaml({
+    ...selection(), sources: selection().sources.map(src => ({
+      ...src, include: {...src.include, attributes: ['mtm']},
+    })),
+  }))
+  assert.ok(validateComposition(missingCore, models).some(e => e.includes('must include')))
 })
