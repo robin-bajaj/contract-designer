@@ -477,3 +477,20 @@
   .composition-workspace-actions{justify-content:flex-start}
   .composition-workspace-actions label{flex:1 1 190px}
 }
+
+/* Enterprise Compositions: independent navigation group in the left explorer. */
+.sidebar-compositions{border-top:1px solid #e1ebe4;margin:15px 1px 0;padding-top:5px;min-width:0}
+.sidebar-compositions .sidebar-library-head{margin:12px 0 7px;min-width:0}
+.sidebar-section-button{background:transparent;border:0;text-align:left;padding:3px 2px;cursor:pointer;min-width:0;font:inherit}
+.sidebar-section-button strong{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar-section-button:hover strong{color:#07864f}
+.sidebar-composition-actions{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.sidebar-composition-actions .sidebar-icon-action{width:27px;height:27px}
+.sidebar-composition-list{max-height:min(23dvh,240px);overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:3px;padding:0 2px}
+.sidebar-composition-link{display:flex;align-items:center;gap:8px;border:1px solid transparent;background:transparent;width:100%;min-width:0;text-align:left;cursor:pointer;padding:8px;border-radius:6px;color:#456551;font-size:12px}
+.sidebar-composition-link svg{flex-shrink:0;color:#399467}
+.sidebar-composition-link span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sidebar-composition-link:hover,.sidebar-composition-link:focus-visible{background:#f0f8f3;border-color:#d7e9de;outline:none}
+.sidebar-composition-link.selected{background:#e9f7ef;border-color:#cae7d6;color:#08774b;font-weight:650}
+.sidebar-composition-error{font-size:10px;line-height:1.35;color:#a04b34;margin:6px 3px}
+@media(max-width:550px){.sidebar-composition-list{max-height:200px}}
