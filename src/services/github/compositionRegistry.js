@@ -65,6 +65,15 @@ export function discoverModels(files) {
   })
 }
 
+/** Lightweight catalog for the left-hand Enterprise Compositions section. */
+export async function listCompositionFiles({ token = '', fetchImpl = fetch } = {}) {
+  const directory = await github('/repos/' + COMPOSITION_REPO + '/contents/compositions?ref=main', token, fetchImpl)
+  if (!Array.isArray(directory)) throw Error('Expected a directory of composition files.')
+  return directory.filter(file => file.type === 'file' &&
+      /^compositions\\/[A-Za-z0-9_]+\\.ya?ml$/.test(file.path))
+    .map(file => file.path).sort()
+}
+
 export async function loadComposition({ token = '', fetchImpl = fetch, repo = MODELS_REPO, ref = FALLBACK, compositionFile = COMPOSITION_PATH } = {}) {
   const tree = await github('/repos/' + repo + '/git/trees/' + encodeURIComponent(ref) + '?recursive=1', token, fetchImpl)
   if (tree.truncated) throw Error('Repository tree is truncated; cannot safely discover all semantic models.')
@@ -77,9 +86,7 @@ export async function loadComposition({ token = '', fetchImpl = fetch, repo = MO
   }))
   if (!/^compositions\/[A-Za-z0-9_]+\.ya?ml$/.test(compositionFile)) throw Error('Invalid composition file path.')
   const selectionFile = await github('/repos/' + COMPOSITION_REPO + '/contents/' + compositionFile + '?ref=main', token, fetchImpl)
-  const directory = await github('/repos/' + COMPOSITION_REPO + '/contents/compositions?ref=main', token, fetchImpl)
-  if (!Array.isArray(directory)) throw Error('Expected a directory of composition files.')
-  const compositionFiles = directory.filter(file => file.type === 'file' && /^compositions\/[A-Za-z0-9_]+\.ya?ml$/.test(file.path)).map(file => file.path).sort()
+  const compositionFiles = await listCompositionFiles({ token, fetchImpl })
   return { models: discoverModels(documents), selection: yaml.load(decodeBase64(selectionFile.content)),
     compositionFiles, compositionFile, governanceSha: selectionFile.sha, sourceRef: ref, sourceRepo: repo }
 }
@@ -101,7 +108,6 @@ export function validateComposition(selection, models) {
     selectedNames.add(src.semantic_model); teamNames.add(src.source_team)
     const attrs = src.include?.attributes || [], metrics = src.include?.metrics || []
     if (new Set(attrs).size !== attrs.length || new Set(metrics).size !== metrics.length) errors.push('Duplicate attributes or metrics in ' + src.semantic_model)
-    for (const core of CORE_ATTRIBUTES) if (!attrs.includes(core)) errors.push(src.semantic_model + ' must include ' + core)
     const columns = Object.fromEntries(model.attributes.map(col => [col.name, col]))
     for (const attr of attrs) if (!columns[attr]) errors.push(src.semantic_model + ': unknown attribute ' + attr)
     for (const metric of metrics) {
@@ -111,7 +117,12 @@ export function validateComposition(selection, models) {
       metricNames.add(metric)
     }
   }
+  const present = new Set((selection?.sources || []).flatMap(src => src.include?.attributes || []))
   const enterprise = selection?.enterprise_metrics || []
+  if (enterprise.includes('cdo_total_profit_loss') && !present.has('profit_loss'))
+    errors.push('cdo_total_profit_loss requires profit_loss in at least one selected source.')
+  if (enterprise.includes('cdo_position_row_count') && !present.has('position_id'))
+    errors.push('cdo_position_row_count requires position_id in at least one selected source.')
   for (const metric of enterprise) if (!ENTERPRISE_METRICS.includes(metric)) errors.push('Unsupported enterprise metric: ' + metric)
   if (!enterprise.length && !metricNames.size) errors.push('Select at least one source or enterprise metric.')
   return errors
