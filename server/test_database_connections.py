@@ -41,6 +41,9 @@ class FakeConnection:
     def cursor(self):
         return self.cursor_value
 
+    def close(self):
+        self.closed = True
+
 
 def details(role="team-a"):
     return {
