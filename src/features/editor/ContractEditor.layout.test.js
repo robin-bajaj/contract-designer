@@ -48,8 +48,8 @@ test('CDO authoring form uses compact controls without affecting the canvas',()=
   assert.match(css,/\.editor-split-layout \.table-scroll input/)
   assert.match(css,/height:33px/)
   assert.match(css,/height:min\(68dvh,690px\)/)
-  assert.ok(editor.includes('placeholder="Optional business purpose (description in YAML)"'))
-  assert.match(editor,/Inherited contracts use a strict name, version, uses and include schema/)
+  assert.ok(editor.includes('placeholder="Optional business purpose"'))
+  assert.match(editor,/className="form-grid child-parent-fields"/)
 })
 
 test('derived metric controls fit inside their table cells rather than overlapping description',()=>{
@@ -71,10 +71,10 @@ test('metric editor offers derived formula metric insertion without redundant in
 test('form labels and metric field order match the emitted YAML order', () => {
   assert.ok(editor.includes('<label>Name<input value={active.name}'))
   assert.ok(editor.includes('<label>Version<input type="number"'))
-  assert.ok(editor.includes('<th>Name</th><th>Data type</th><th>Description</th>'))
-  assert.ok(editor.includes('<th>Name</th><th>Type</th><th>Description</th><th>Expression / attribute</th><th>Aggregation / inputs</th>'))
+  assert.ok(editor.includes('<th>Attribute Name</th><th>Data Type</th><th>Description</th><th>Action</th>'))
+  assert.ok(editor.includes('<th title="YAML: name">Metric Name</th><th title="YAML: type">Type</th>'))
   const metricRow = editor.slice(editor.indexOf('<div className="table-scroll metric-table">'))
   assert.ok(metricRow.indexOf('<td data-label="Description">') < metricRow.indexOf('<td data-label="Expression / attribute">'))
   assert.ok(metricRow.indexOf('<td data-label="Expression / attribute">') < metricRow.indexOf('<td data-label="Aggregation / inputs">'))
-  assert.ok(editor.includes('!active.uses && <label className="full-field">Description'))
+  assert.ok(editor.includes('<label className="full-field">Description<input'))
 })
