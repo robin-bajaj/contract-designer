@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft, Check, CheckCircle2, CircleAlert, ClipboardCopy, Code2,
-  Download, GitPullRequest, LockKeyhole, RotateCcw, X,
+  Download, GitPullRequest, LockKeyhole, Plus, RotateCcw, X,
 } from 'lucide-react'
 import {
   COMPOSITION_PATH, COMPOSITION_REPO, CORE_ATTRIBUTES, ENTERPRISE_METRICS,
-  loadComposition, validateComposition, selectionYaml, parseSelectionYaml, publishCompositionPR,
+  loadComposition, validateComposition, selectionYaml, parseSelectionYaml, publishCompositionPR, compositionPath,
 } from '../../services/github/compositionRegistry.js'
 
 const blank = () => ({
@@ -29,13 +29,16 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
   const [loaded, setLoaded] = useState(null)
   const [selection, setSelection] = useState(blank)
   const [yamlText, setYamlText] = useState(() => selectionYaml(blank()))
-  const [yamlIssue, setYamlIssue] = useState('')
   const [showYaml, setShowYaml] = useState(true)
   const [copyState, setCopyState] = useState('idle')
   const [loading, setLoading] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [error, setError] = useState('')
   const [pr, setPR] = useState(null)
+  const [compositionFile, setCompositionFile] = useState(COMPOSITION_PATH)
+  const [selectedFile, setSelectedFile] = useState(COMPOSITION_PATH)
+  const [compositionFiles, setCompositionFiles] = useState([COMPOSITION_PATH])
+  const [isNew, setIsNew] = useState(false)
   const [repo, setRepo] = useState('robin-bajaj/federated-semantic-poc')
   const [ref, setRef] = useState('generated/production')
   const copyTimeout = useRef(null)
@@ -46,45 +49,47 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
   )
   const usedNames = new Set(selection.sources.map(src => src.semantic_model))
   const connected = Boolean(githubToken?.trim())
+  const proposedPath = /^[A-Za-z_][A-Za-z0-9_]*$/.test(selection.name)
+    ? compositionPath(selection) : 'compositions/valid_name.yml'
 
   useEffect(() => () => { if (copyTimeout.current) clearTimeout(copyTimeout.current) }, [])
 
   const update = next => {
     setSelection(next)
     setYamlText(selectionYaml(next))
-    setYamlIssue('')
     setCopyState('idle')
     setPR(null)
   }
-  const load = async () => {
+  const load = async ({ file = compositionFile, preserveDraft = false } = {}) => {
     setLoading(true)
     setError('')
     setPR(null)
     try {
-      const result = await loadComposition({ token: githubToken, repo, ref })
-      const next = result.selection || blank()
-      // Reject unexpected YAML structures instead of dropping source definitions.
-      const normalized = parseSelectionYaml(selectionYaml(next))
+      const result = await loadComposition({ token: githubToken, repo, ref, compositionFile: file })
+      const normalized = parseSelectionYaml(selectionYaml(result.selection || blank()))
       setLoaded(result)
-      setSelection(normalized)
-      setYamlText(selectionYaml(normalized))
-      setYamlIssue('')
+      setCompositionFiles(result.compositionFiles.length ? result.compositionFiles : [COMPOSITION_PATH])
+      if (!preserveDraft) {
+        setSelection(normalized)
+        setYamlText(selectionYaml(normalized))
+        setCompositionFile(file)
+        setSelectedFile(file)
+        setIsNew(false)
+      }
     } catch (err) { setError(err.message) }
     finally { setLoading(false) }
   }
-  useEffect(() => { load() }, []) // Refresh explicitly so changing source fields never resets a draft.
+  useEffect(() => { load() }, [])
 
-  const editYaml = text => {
-    setYamlText(text)
-    setCopyState('idle')
-    setPR(null)
-    try {
-      const candidate = parseSelectionYaml(text)
-      const issues = loaded ? validateComposition(candidate, models) : ['Discover source models before editing the selection.']
-      if (issues.length) throw Error(issues.join('\n'))
-      setSelection(candidate)
-      setYamlIssue('')
-    } catch (err) { setYamlIssue(err.message) }
+  const createNew = () => {
+    const taken = new Set(compositionFiles)
+    const stem = 'cdo_enterprise_positions_new'
+    let name = stem, suffix = 2
+    while (taken.has('compositions/' + name + '.yml')) name = stem + '_' + suffix++
+    update({ ...blank(), name })
+    setIsNew(true)
+    setError('')
+    setShowYaml(true)
   }
 
   const chooseModel = (model, active) => {
@@ -118,7 +123,7 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
     copyTimeout.current = setTimeout(() => setCopyState('idle'), 1600)
   }
   const publish = async () => {
-    if (!loaded || yamlIssue || errors.length || !connected || publishing) return
+    if (!loaded || errors.length || !connected || publishing) return
     setPublishing(true)
     setError('')
     setPR(null)
@@ -129,21 +134,30 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
     finally { setPublishing(false) }
   }
   const exportSelection = () => {
-    if (!loaded || yamlIssue || errors.length) return
-    exportYaml(COMPOSITION_PATH.split('/').pop(), yamlText)
+    if (!loaded || errors.length) return
+    exportYaml(proposedPath.split('/').pop(), yamlText)
   }
 
   return <section className="composition-workspace">
     <div className="editor-actions">
       <button type="button" className="outline" onClick={onBack}><ArrowLeft size={16}/> Back to Contracts</button>
-      {!showYaml && <button type="button" className="outline" onClick={() => setShowYaml(true)}><Code2 size={16}/> Show YAML preview</button>}
+      <div className="composition-workspace-actions">
+        <label>Saved Compositions
+          <select aria-label="Saved compositions" value={selectedFile} onChange={event => setSelectedFile(event.target.value)}>
+            {compositionFiles.map(file => <option value={file} key={file}>{file.split('/').pop()}</option>)}
+          </select>
+        </label>
+        <button type="button" className="outline" disabled={loading} onClick={() => load({ file: selectedFile })}>Open</button>
+        <button type="button" className="primary" onClick={createNew}><Plus size={15}/> Create Composition</button>
+        {!showYaml && <button type="button" className="outline" onClick={() => setShowYaml(true)}><Code2 size={16}/> Show YAML preview</button>}
+      </div>
     </div>
     <section className="github-publish-panel github-publish-compact" aria-label="Composition publishing">
       <div className="github-publish-summary">
-        <div><strong>Publish for review</strong><p className="muted">{COMPOSITION_REPO} · {COMPOSITION_PATH}</p></div>
+        <div><strong>Publish for review</strong><p className="muted">{COMPOSITION_REPO} · {proposedPath}{isNew ? " · new draft" : ""}</p></div>
         <div className="github-publish-controls">
           {!connected && <button type="button" className="outline" onClick={onConnectGitHub}><LockKeyhole size={15}/> Connect GitHub</button>}
-          <button type="button" className="primary" disabled={!loaded || !connected || publishing || Boolean(yamlIssue) || errors.length > 0} onClick={publish}>
+          <button type="button" className="primary" disabled={!loaded || !connected || publishing || errors.length > 0} onClick={publish}>
             <GitPullRequest size={16}/>{publishing ? 'Creating PR...' : 'Create pull request'}
           </button>
         </div>
@@ -163,10 +177,11 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
 
         <h3 className="section-title">Composition Details</h3>
         <div className="form-grid">
-          <label>Name<input value={selection.name} readOnly aria-label="Composition name (read-only)"/></label>
-          <label>Contract<input value={selection.contract.name} readOnly aria-label="Governing contract (read-only)"/></label>
+          <label>Name<input value={selection.name} aria-label="Composition name" onChange={event => update({ ...selection, name: event.target.value })}/></label>
+          <label>Contract<input value={selection.contract.name} aria-label="Governing contract" onChange={event => update({ ...selection, contract: { ...selection.contract, name: event.target.value } })}/></label>
         </div>
-        <label className="full-field composition-version-field">Contract Version<input value={selection.contract.version} readOnly aria-label="Governing contract version (read-only)"/></label>
+        <label className="full-field composition-version-field">Contract Version<input type="number" min="1" value={selection.contract.version} aria-label="Governing contract version" onChange={event => update({ ...selection, contract: { ...selection.contract, version: Number(event.target.value) } })}/></label>
+        <p className="muted">The current composer supports cdo.position version 1. Other contracts or versions require a corresponding governance composer.</p>
 
         <h3 className="section-title">Source Project</h3>
         <div className="form-grid">
@@ -174,7 +189,7 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
           <label>Branch<input aria-label="Compiled branch" value={ref} onChange={event => setRef(event.target.value)}/></label>
         </div>
         <div className="composition-discovery-actions">
-          <button type="button" className="outline" onClick={load} disabled={loading}><RotateCcw size={15}/>{loading ? 'Discovering...' : 'Discover Models'}</button>
+          <button type="button" className="outline" onClick={() => load({ file: compositionFile, preserveDraft: true })} disabled={loading}><RotateCcw size={15}/>{loading ? 'Discovering...' : 'Discover Models'}</button>
           <p className="muted">Reads compiled dbt YAML from the selected branch. Models with uncompiled inheritance metadata are excluded.</p>
         </div>
 
@@ -196,6 +211,7 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
               <label className="full-field composition-team-field">Source Team
                 <input value={selected.source_team} aria-label={'Source team for ' + model.semantic_model} onChange={event => patchSource(model.semantic_model, src => ({ ...src, source_team: event.target.value }))}/>
               </label>
+              <p className="muted composition-team-help">Unique label for the originating team. It becomes the source_team column in the generated enterprise view, identifying record origins and distinguishing team-specific metrics.</p>
               <h4 className="composition-subheading">Attributes</h4>
               <div className="check-grid">
                 {model.attributes.map(attribute => {
@@ -230,9 +246,9 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
           </label>)}
         </div>
 
-        {loaded && <div className={'validation ' + (errors.length || yamlIssue ? 'invalid' : 'valid')} role="status">
-          {errors.length || yamlIssue
-            ? <div><strong>Resolve before publishing:</strong>{errors.map((item, i) => <div key={i}>{item}</div>)}{yamlIssue && <div>YAML edits not applied: {yamlIssue}</div>}</div>
+        {loaded && <div className={'validation ' + (errors.length ? 'invalid' : 'valid')} role="status">
+          {errors.length
+            ? <div><strong>Resolve before publishing:</strong>{errors.map((item, i) => <div key={i}>{item}</div>)}</div>
             : <><CheckCircle2 size={17}/> Local selection checks passed. Full governance and dbt validation runs in CI.</>}
         </div>}
       </div>
@@ -241,7 +257,7 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
         <div className="yaml-head">
           <div className="yaml-file-label"><Code2 size={18}/><div>
             <strong>Live YAML preview</strong>
-            <small>{COMPOSITION_PATH.split('/').pop()} · enterprise composition</small>
+            <small>{proposedPath.split('/').pop()} · enterprise composition · read-only</small>
           </div></div>
           <div className="yaml-buttons">
             <button type="button" className={'outline yaml-copy-button' + (copyState === 'copied' ? ' copied' : '')}
@@ -249,14 +265,13 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
               {copyState === 'copied' ? <Check size={15}/> : <ClipboardCopy size={15}/>}
               <span aria-live="polite">{copyState === 'copied' ? 'Copied!' : copyState === 'error' ? 'Copy failed' : 'Copy YAML'}</span>
             </button>
-            <button type="button" className="outline" disabled={!loaded || Boolean(yamlIssue) || errors.length > 0} onClick={exportSelection}>
+            <button type="button" className="outline" disabled={!loaded || errors.length > 0} onClick={exportSelection}>
               <Download size={15}/> Export Composition YAML
             </button>
             <button type="button" className="icon-quiet" aria-label="Hide YAML preview" title="Hide YAML preview" onClick={() => setShowYaml(false)}><X size={16}/></button>
           </div>
         </div>
-        <textarea className="cdo-yaml-editor" aria-label="Editable composition YAML" spellCheck={false} value={yamlText} onChange={event => editYaml(event.target.value)}/>
-        {yamlIssue && <p className="cdo-yaml-error" role="alert">YAML not applied: {yamlIssue}</p>}
+        <pre className="composition-yaml-readonly" aria-label="Read-only composition YAML">{yamlText}</pre>
       </aside>}
     </div>
   </section>

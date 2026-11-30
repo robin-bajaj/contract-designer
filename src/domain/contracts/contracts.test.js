@@ -68,8 +68,8 @@ test('editable CDO YAML round trips definitions and rejects unsupported keys', (
     name:'cdo.metric_demo',version:1,description:'Demo',
     attributes:[{name:'amount',data_type:'numeric',description:'Amount'}],
     metrics:[
-      {name:'total_amount',type:'simple',agg:'sum',expr:'amount'},
-      {name:'double_amount',type:'derived',expr:'total_amount * 2',input_metrics:[{name:'total_amount'}]},
+      {name:'total_amount',type:'simple',description:'',agg:'sum',expr:'amount'},
+      {name:'double_amount',type:'derived',description:'',expr:'total_amount * 2',input_metrics:[{name:'total_amount'}]},
     ],
   }
   const parsed = fromContractDocument(yaml.load(yaml.dump(source)), 'draft-id')

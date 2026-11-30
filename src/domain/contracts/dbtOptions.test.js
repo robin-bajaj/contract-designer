@@ -25,9 +25,9 @@ test('unsupported metric kinds fail preflight instead of exporting inaccurate YA
   assert.match(metricAggregationError({name:'r',type:'ratio',expr:'amount',agg:'sum'},cols),/Unsupported metric type/)
   assert.match(metricAggregationError({name:'u',type:'simple',expr:'amount',agg:'unknown'},cols),/not supported/)
 })
-test('existing CDO metric serialization retains legacy fill nulls value despite removal from grid', () => {
+test('existing CDO metric serialization omits fill_nulls_with after removal from the editor', () => {
   const root=initialContracts[0]
   const result=toContractDocument(root)
-  assert.equal(result.metrics[0].fill_nulls_with,0)
+  assert.equal(Object.hasOwn(result.metrics[0], 'fill_nulls_with'), false)
   assert.deepEqual(validateContract(root,initialContracts),[])
 })

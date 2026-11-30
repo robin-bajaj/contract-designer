@@ -460,3 +460,20 @@
   .composition-workspace .form-grid{grid-template-columns:1fr}
   .composition-workspace .composition-version-field{max-width:none}
 }
+
+/* Compositions are created/edited through the form; Live YAML is strictly read-only. */
+.composition-workspace-actions{display:flex;align-items:end;justify-content:flex-end;gap:8px;flex-wrap:wrap;min-width:0}
+.composition-workspace-actions label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:650;color:#486251;min-width:190px;max-width:280px}
+.composition-workspace-actions select{height:34px;padding:5px 8px;min-width:0;width:100%;border:1px solid #9ad3b2;border-radius:5px;background:white;color:#263c30}
+.composition-workspace-actions button{min-height:34px;padding:7px 10px;font-size:12px}
+.composition-workspace .composition-team-help{margin:7px 0 10px}
+.composition-workspace .composition-yaml-readonly{
+  display:block;flex:1;min-height:0;max-height:none;margin:0;padding:12px 14px;
+  overflow:auto;white-space:pre;background:#f8fcf9;color:#294838;
+  font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,Monaco,monospace;
+  user-select:text;cursor:text;tab-size:2
+}
+@container (max-width:850px){
+  .composition-workspace-actions{justify-content:flex-start}
+  .composition-workspace-actions label{flex:1 1 190px}
+}
