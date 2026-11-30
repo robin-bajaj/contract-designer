@@ -202,7 +202,7 @@ def validate_dbt(payload: object, *, runner=run_command) -> dict:
                         inherited = True
                         break
                 if inherited:
-                break
+                    break
             if inherited:
                 # Local path is only an optional performance hint. If it
                 # points to an old/moved folder, transparently fetch the
