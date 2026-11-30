@@ -1,4 +1,5 @@
 """Mocked GitHub publication tests: no network, no credentials."""
+import base64
 import tempfile
 import unittest
 from pathlib import Path
@@ -35,6 +36,8 @@ class PublishToGithubTests(unittest.TestCase):
             self.assertEqual(token,"test-secret")
             calls.append((endpoint,method,data))
             if endpoint=="/branches/main": return {"commit":{"sha":SHA}}
+            if endpoint.startswith("/branches/portal%2F"):
+                raise team_portal.PortalError("Branch not found", 404)
             if endpoint=="/git/commits/"+SHA: return {"tree":{"sha":TREE}}
             if endpoint=="/git/trees/"+TREE+"?recursive=1":
                 return {"tree":[{"path":p,"type":"blob"} for p in existing]}
@@ -64,6 +67,53 @@ class PublishToGithubTests(unittest.TestCase):
         pr=next(data for endpoint,method,data in calls if endpoint=="/pulls" and method=="POST")
         self.assertEqual(pr["base"],"main")
         self.assertEqual(pr["head"],result["branch"])
+
+    def test_failing_git_operation_is_identified(self):
+        calls, fake = self.fake_requests()
+        def failing(repo, endpoint, token, *, method="GET", data=None):
+            if endpoint == "/git/trees" and method == "POST":
+                raise team_portal.PortalError("GitHub publication failed (HTTP 500)", 502)
+            return fake(repo, endpoint, token, method=method, data=data)
+        with patch.object(pub, "_request", side_effect=failing):
+            with self.assertRaisesRegex(team_portal.PortalError, "Create Git tree failed"):
+                pub.publish(DRAFT, YAML, expected_revision=SHA, expected_repository="example/team-a")
+
+    def test_retry_reuses_existing_identical_branch_and_pr(self):
+        calls, fake = self.fake_requests()
+        feature = "portal/team_a/equity_new-12345678"
+        paths = {"models/semantic_models/team_a/equity_new.yml": YAML,
+                 "models/staging/team_a/team_a_new.sql": DRAFT["sourceSql"]}
+        def recovered(repo, endpoint, token, *, method="GET", data=None):
+            if endpoint.startswith("/branches/portal%2F"):
+                return {"commit": {"sha": NEWCOMMIT}}
+            if endpoint == "/git/commits/" + NEWCOMMIT:
+                return {"parents": [{"sha": SHA}]}
+            if endpoint.startswith("/contents/"):
+                path = endpoint.split("/contents/", 1)[1].split("?ref=", 1)[0]
+                return {"content": base64.b64encode(paths[path].encode()).decode()}
+            if endpoint.startswith("/pulls?state=open&head="):
+                return [{"head": {"sha": NEWCOMMIT}, "base": {"ref": "main"},
+                         "html_url": "https://github.com/example/team-a/pull/5", "number": 5}]
+            return fake(repo, endpoint, token, method=method, data=data)
+        with patch.object(pub, "_request", side_effect=recovered):
+            result = pub.publish(DRAFT, YAML, expected_revision=SHA, expected_repository="example/team-a")
+        self.assertEqual(result["prNumber"], 5)
+        self.assertFalse(any(method == "POST" for _, method, _ in calls))
+
+    def test_retry_with_different_branch_content_is_rejected(self):
+        calls, fake = self.fake_requests()
+        def wrong(repo, endpoint, token, *, method="GET", data=None):
+            if endpoint.startswith("/branches/portal%2F"):
+                return {"commit": {"sha": NEWCOMMIT}}
+            if endpoint == "/git/commits/" + NEWCOMMIT:
+                return {"parents": [{"sha": SHA}]}
+            if endpoint.startswith("/contents/"):
+                return {"content": base64.b64encode(b"another developer's SQL").decode()}
+            return fake(repo, endpoint, token, method=method, data=data)
+        with patch.object(pub, "_request", side_effect=wrong):
+            with self.assertRaisesRegex(team_portal.PortalError, "different model contents"):
+                pub.publish(DRAFT, YAML, expected_revision=SHA, expected_repository="example/team-a")
+        self.assertFalse(any(method == "POST" for _, method, _ in calls))
 
     def test_existing_sql_can_be_referenced_without_modifying_it(self):
         sql="models/staging/team_a/team_a_new.sql"
