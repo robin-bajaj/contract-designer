@@ -88,7 +88,15 @@ def publish(draft: dict, authored_yaml: str, *, expected_revision: str, expected
     if any(not path or any(part in ("", ".", "..") for part in path.split("/"))
            or len(path) > 250 for path in paths):
         raise team_portal.PortalError("Invalid model publication path", 422)
-    get = lambda endpoint: _request(repo, endpoint, token)
+    def call(step, endpoint, *, method="GET", data=None):
+        try:
+            return _request(repo, endpoint, token, method=method, data=data)
+        except team_portal.PortalError as exc:
+            raise team_portal.PortalError(
+                f"{step} failed: {exc}", exc.status
+            ) from exc
+
+    get = lambda endpoint: call("Read GitHub repository", endpoint)
     branch = get("/branches/" + quote(base_branch,safe=""))
     head = (branch.get("commit") or {}).get("sha")
     if not isinstance(head,str) or not _SHA.fullmatch(head):
@@ -113,7 +121,7 @@ def publish(draft: dict, authored_yaml: str, *, expected_revision: str, expected
             "Existing staging SQL is missing from the connected repository: " + sql_path, 409
         )
     # Create a single commit with all model files; main is never changed.
-    new_tree = _request(repo,"/git/trees",token,method="POST",data={
+    new_tree = call("Create Git tree", "/git/trees", method="POST", data={
         "base_tree":tree_sha,
         "tree":[{"path":path,"mode":"100644","type":"blob","content":content}
                 for path,content in paths.items()]
@@ -121,7 +129,7 @@ def publish(draft: dict, authored_yaml: str, *, expected_revision: str, expected
     new_tree_sha=new_tree.get("sha")
     if not isinstance(new_tree_sha,str) or not _SHA.fullmatch(new_tree_sha):
         raise team_portal.PortalError("GitHub did not return a valid model Git tree", 502)
-    new_commit=_request(repo,"/git/commits",token,method="POST",data={
+    new_commit=call("Create Git commit", "/git/commits", method="POST", data={
         "message":f"Add {role} semantic model {draft['semanticName']}",
         "tree":new_tree_sha,"parents":[head]
     })
@@ -129,17 +137,61 @@ def publish(draft: dict, authored_yaml: str, *, expected_revision: str, expected
     if not isinstance(new_sha,str) or not _SHA.fullmatch(new_sha):
         raise team_portal.PortalError("GitHub did not return a valid model commit", 502)
     feature=f"portal/{team}/{draft['semanticName']}-{draft['id'][:8]}"
-    _request(repo,"/git/refs",token,method="POST",data={
-        "ref":"refs/heads/"+feature,"sha":new_sha
-    })
-    pr=_request(repo,"/pulls",token,method="POST",data={
-        "title":f"{role}: add {draft['semanticName']} semantic model",
-        "head":feature,"base":base_branch,
-        "body":("Portal generated files (source revision: `"+head[:12]+"`).\n\n"
+    owner = repo.split("/", 1)[0]
+    branch_endpoint = "/branches/" + quote(feature, safe="")
+
+    def existing_branch_matches():
+        try:
+            current = get(branch_endpoint)
+        except team_portal.PortalError:
+            return False
+        return (current.get("commit") or {}).get("sha") == new_sha
+
+    def existing_pr():
+        # GitHub can create the PR but return HTTP 500 or time out.
+        # Recover only a PR targeting this base with the expected commit.
+        endpoint = "/pulls?state=open&head=" + quote(owner + ":" + feature, safe="")
+        try:
+            found = call("Look up existing pull request", endpoint)
+        except team_portal.PortalError:
+            return None
+        if not isinstance(found, list):
+            return None
+        for candidate in found:
+            if ((candidate.get("head") or {}).get("sha") == new_sha
+                    and (candidate.get("base") or {}).get("ref") == base_branch):
+                return candidate
+        return None
+
+    try:
+        call("Create Git feature branch", "/git/refs", method="POST", data={
+            "ref": "refs/heads/" + feature, "sha": new_sha
+        })
+    except team_portal.PortalError as exc:
+        if not existing_branch_matches():
+            raise team_portal.PortalError(
+                f"{exc}. Check GitHub branches for {feature} before retrying.", exc.status
+            ) from exc
+
+    pr_data={
+        "title": f"{role}: add {draft['semanticName']} semantic model",
+        "head": feature, "base": base_branch,
+        "body": ("Portal generated files (source revision: `"+head[:12]+"`).\\n\\n"
                 "CDO compiler and dbt parse validation passed against the connected repository revision. "
-                "Review CI checks and CDO contract compliance before merging.\n\n"
-                "Files:\n" + "\n".join("- `"+path+"`" for path in paths))
-    })
+                "Review CI checks and CDO contract compliance before merging.\\n\\n"
+                "Files:\\n" + "\\n".join("- `"+path+"`" for path in paths))
+    }
+    pr = existing_pr()
+    if pr is None:
+        try:
+            pr = call("Open GitHub pull request", "/pulls", method="POST", data=pr_data)
+        except team_portal.PortalError as exc:
+            pr = existing_pr()
+            if pr is None:
+                raise team_portal.PortalError(
+                    f"{exc}. Feature branch {feature} exists; publication can be resumed without recreating the model.",
+                    exc.status
+                ) from exc
     url=pr.get("html_url")
     number=pr.get("number")
     if (not isinstance(url,str) or
