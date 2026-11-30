@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { discoverModels, eligibleMetric, validateComposition, selectionYaml, parseSelectionYaml, compositionPath, publishCompositionPR, CORE_ATTRIBUTES } from './compositionRegistry.js'
+import { discoverModels, eligibleMetric, validateComposition, selectionYaml, parseSelectionYaml, compositionPath, publishCompositionPR, listCompositionFiles, CORE_ATTRIBUTES } from './compositionRegistry.js'
 import yaml from 'js-yaml'
 
 const definitions = [{
@@ -42,12 +42,52 @@ test('valid selection serializes to governance composer YAML', () => {
   assert.deepEqual(yaml.load(selectionYaml(selection())), selection())
 })
 
-test('missing mandatory attributes and unsupported metric references are rejected', () => {
+test('any source attribute can be unchecked, with only selected metric dependencies enforced', () => {
   const models = discoverModels(definitions)
+  const flexible = selection()
+  flexible.sources[0].include.attributes = ['mtm']
+  flexible.enterprise_metrics = []
+  assert.deepEqual(validateComposition(flexible, models), [])
   const invalid = selection()
   invalid.sources[0].include.attributes = ['position_id']
-  assert.ok(validateComposition(invalid, models).some(e => e.includes('report_date')))
+  assert.ok(validateComposition(invalid, models).some(e => e.includes('profit_loss in at least one')))
   assert.ok(validateComposition(invalid, models).some(e => e.includes('required field excluded')))
+})
+
+test('global enterprise metric inputs can be provided by any selected source', () => {
+  const models = discoverModels(definitions)
+  const composition = selection()
+  composition.enterprise_metrics = ['cdo_position_row_count']
+  composition.sources[0].include.attributes = ['position_id']
+  composition.sources[0].include.metrics = []
+  assert.deepEqual(validateComposition(composition, models), [])
+  composition.sources[0].include.attributes = []
+  assert.ok(validateComposition(composition, models).some(e => e.includes('position_id in at least one')))
+})
+
+test('composition source attributes are independently selectable across models', () => {
+  const models = discoverModels(definitions)
+  const composition = selection()
+  composition.sources[0].include.attributes = ['mtm']
+  composition.sources[0].include.metrics = ['equity_total_mtm']
+  composition.sources.push({
+    ...composition.sources[0], semantic_model: 'another_model', source_team: 'TEAM_B',
+    include: {attributes: ['profit_loss'], metrics: []},
+  })
+  const modelsWithSecond = [...models, {...models[0], semantic_model:'another_model'}]
+  assert.deepEqual(validateComposition(composition, modelsWithSecond), [])
+})
+
+test('sidebar composition catalog lists approved composition files only', async () => {
+  const files = await listCompositionFiles({
+    fetchImpl: async () => ({ok:true,status:200,json:async () => [
+      {type:'file',path:'compositions/cdo_position_v1.yml'},
+      {type:'file',path:'compositions/cdo_position_risk.yml'},
+      {type:'dir',path:'compositions/archive'},
+      {type:'file',path:'compositions/../bad.yml'},
+    ]}),
+  })
+  assert.deepEqual(files, ['compositions/cdo_position_risk.yml','compositions/cdo_position_v1.yml'])
 })
 
 test('source team labels must be unique across selected models', () => {
@@ -87,12 +127,12 @@ test('composition YAML selection validation enforces pinned contract and require
     ...selection(), contract: {name: 'cdo.another', version: 1},
   }))
   assert.ok(validateComposition(changedContract, models).some(e => e.includes('Only cdo.position version 1')))
-  const missingCore = parseSelectionYaml(selectionYaml({
+  const missingMetricInput = parseSelectionYaml(selectionYaml({
     ...selection(), sources: selection().sources.map(src => ({
       ...src, include: {...src.include, attributes: ['mtm']},
     })),
   }))
-  assert.ok(validateComposition(missingCore, models).some(e => e.includes('must include')))
+  assert.ok(validateComposition(missingMetricInput, models).some(e => e.includes('profit_loss in at least one')))
 })
 
 
