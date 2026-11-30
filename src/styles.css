@@ -323,3 +323,14 @@
 .sidebar-icon-action{position:relative}
 .sidebar-icon-action[data-tooltip]:hover::after,.sidebar-icon-action[data-tooltip]:focus-visible::after{content:attr(data-tooltip);position:absolute;right:0;top:calc(100% + 7px);z-index:40;min-width:180px;max-width:250px;width:max-content;background:#253d30;color:#fff;font-size:10px;font-weight:500;padding:7px 9px;border-radius:5px;box-shadow:0 6px 18px #0002;pointer-events:none}
 @media(max-width:550px){.cdo-workspace-tabs{width:100%}.cdo-workspace-tabs button{flex:1;justify-content:center;font-size:11px}}
+
+
+/* CDO two-way live YAML: scrollable, editable without losing original draft text. */
+.cdo-yaml-editor{display:block;flex:1;min-height:360px;width:100%;resize:vertical;border:0;border-top:1px solid #d8e9de;background:#f8fcf9;padding:12px 14px;outline:none;color:#294838;white-space:pre;tab-size:2;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,Monaco,monospace}
+.cdo-yaml-editor:focus{box-shadow:inset 0 0 0 2px #7ccda0}
+.cdo-yaml-error{padding:9px 11px;margin:0;color:#a52e36;font-size:11px;background:#fff2f1;white-space:pre-wrap;max-height:150px;overflow:auto}
+.derived-metric-fields{display:flex;flex-direction:column;gap:4px;min-width:160px}
+.derived-metric-fields small{color:#78897e;font-size:10px;line-height:1.3}
+.derived-metric-fields label{display:flex;flex-direction:column;gap:4px;font-size:10px}
+.derived-input-chips{display:flex;flex-wrap:wrap;gap:3px}
+.derived-input-chips button{border:1px solid #c8e6d4;background:#ecf8f0;color:#116d45;border-radius:4px;font-size:10px;padding:3px 6px}
