@@ -347,3 +347,38 @@
 .editor-split-layout .metric-table .derived-metric-fields select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
 .editor-split-layout .metric-table .derived-input-chips{max-width:100%;min-width:0}
 .github-publish-token-hint{font-size:12px;line-height:1.5;color:#5d7868;margin:4px 0 0}
+
+
+/* Responsive metric editor: never force a horizontal scrollbar. */
+.editor-split-layout .metric-table{container-type:inline-size;overflow:visible}
+.editor-split-layout .metric-table table{width:100%;min-width:0;table-layout:fixed}
+.editor-split-layout .metric-table th:nth-child(1){width:21%}
+.editor-split-layout .metric-table th:nth-child(2){width:12%}
+.editor-split-layout .metric-table th:nth-child(3){width:23%}
+.editor-split-layout .metric-table th:nth-child(4){width:20%}
+.editor-split-layout .metric-table th:nth-child(5){width:19%}
+.editor-split-layout .metric-table th:nth-child(6){width:5%}
+.editor-split-layout .metric-table td{min-width:0;overflow-wrap:anywhere}
+.editor-split-layout .metric-table input,.editor-split-layout .metric-table select{min-width:0;width:100%;max-width:100%;font-size:11px;padding:5px}
+.editor-split-layout .metric-table .derived-metric-fields{min-width:0;width:100%;max-width:100%}
+.editor-split-layout .metric-table .derived-metric-fields select{margin-top:4px}
+.derived-metric-inputs{display:flex;flex-wrap:wrap;align-content:flex-start;gap:5px}
+.derived-metric-inputs button{border:1px solid #c8e6d4;background:#ecf8f0;color:#116d45;border-radius:4px;padding:5px 7px;font-size:10px;max-width:100%;overflow-wrap:anywhere}
+.derived-input-empty{font-size:10px;color:#82958a}
+.github-publish-compact{padding:12px 16px;gap:5px}
+.github-publish-summary{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.github-publish-summary .muted{margin:4px 0 0}
+.github-publish-compact .github-publish-controls{margin-left:auto}
+.sidebar-tree-region .nav-item:hover,.sidebar-tree-region .nav-link:hover{box-shadow:none}
+.sidebar-tree-region .tree-dot{display:none}
+@container (max-width:750px){
+  .editor-split-layout .metric-table table,
+  .editor-split-layout .metric-table tbody,
+  .editor-split-layout .metric-table tr,
+  .editor-split-layout .metric-table td{display:block;width:100%;min-width:0}
+  .editor-split-layout .metric-table thead{display:none}
+  .editor-split-layout .metric-table tr{padding:8px 10px;border-bottom:1px solid #d6e8dc}
+  .editor-split-layout .metric-table td{display:grid;grid-template-columns:minmax(90px,30%) minmax(0,1fr);gap:8px;align-items:start;border:0;padding:6px 0}
+  .editor-split-layout .metric-table td::before{content:attr(data-label);font-size:11px;color:#486755;font-weight:650;padding-top:8px}
+  .editor-split-layout .metric-table td:last-child{text-align:left}
+}
