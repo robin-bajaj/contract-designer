@@ -84,6 +84,7 @@ function App() {
     else { const current = contracts.find(c => c.id === activeId); if (current) setDraftContract(updater(clone(current))) }
     setValidation(null)
   }
+  const replaceContract = contract => { setDraftContract(contract); setValidation(null) }
   const updateField = (key, value) => update(c => ({ ...c, [key]: value }))
   const updateItem = (kind, index, key, value) => update(c => { c[kind][index][key] = value; return c })
   const addContract = (child, selectedParent = null) => {
@@ -194,7 +195,7 @@ function App() {
           validation={validation} setValidation={setValidation} setNotice={setNotice}
           showYaml={showYaml} setShowYaml={setShowYaml} yamlRef={yamlRef}
           onBack={() => { setView('canvas'); setValidation(null) }}
-          update={update} updateField={updateField} updateItem={updateItem}
+          update={update} updateField={updateField} updateItem={updateItem} onReplaceContract={replaceContract}
           githubToken={githubToken} setGithubToken={setGithubToken}
           publishing={publishing} publish={publish} publishedPR={publishedPR}
         /> : <p>Choose a contract to edit.</p>}
