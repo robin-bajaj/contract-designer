@@ -94,7 +94,14 @@ function App() {
     const base = prefix; let name = base; let suffix = 2
     while (contracts.some(c => c.name === name)) name = `${base}_${suffix++}`
     const parent = selectedParent || (active && contracts.some(c => c.id === active.id) ? active : null) || contracts.find(c => c.name === 'cdo.all') || contracts.find(c => !c.uses)
-    const item = { id: name, name, version: 1, description: '', uses: child && parent ? { name: parent.name, version: parent.version } : null, include: child ? { attributes: [], metrics: [] } : null, attributes: [], metrics: [] }
+    // Prefill a new child's inherited selections from the parent already chosen
+    // on the graph. Users can uncheck individual definitions in the child editor.
+    const inherited = parent
+      ? parent.uses
+        ? { attributes: [...(parent.include?.attributes || [])], metrics: [...(parent.include?.metrics || [])] }
+        : { attributes: (parent.attributes || []).map(a => a.name), metrics: (parent.metrics || []).map(m => m.name) }
+      : { attributes: [], metrics: [] }
+    const item = { id: name, name, version: 1, description: '', uses: child && parent ? { name: parent.name, version: parent.version } : null, include: child ? inherited : null, attributes: [], metrics: [] }
     setYamlEditorIssue(''); setDraftContract(item); setActiveId(item.id); setView('edit'); setShowYaml(true); setNotice('Unpublished editor draft. Publish through a PR; it appears in the catalog only after merge.'); setValidation(null)
   }
   const removeContract = id => {
