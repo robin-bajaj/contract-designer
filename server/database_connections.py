@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from contextlib import closing
 
 from . import project_connections, team_portal
 
@@ -77,7 +78,7 @@ def _connect(config: dict):
 def test(role: str, payload: dict) -> dict:
     config = _validated(role, payload)
     try:
-        with _connect(config) as conn:
+        with closing(_connect(config)) as conn, conn:
             with conn.cursor() as cursor:
                 cursor.execute("SELECT 1 FROM information_schema.schemata WHERE schema_name = %s",
                                (config["schema"],))
