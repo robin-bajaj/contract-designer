@@ -119,6 +119,44 @@ class FastValidationTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertEqual(result["steps"][0]["name"],"SQL syntax")
 
+    def test_staging_compiles_existing_cdo_models_before_dbt_parse(self):
+        draft={"validationScope":"staging","role":"team-a","sourceModel":"fresh_staging",
+               "sourceMode":"new","sourceSql":"select 1 as n"}
+        calls=[]
+        connection={"repository":"example/team-a","branch":"main","subdirectory":""}
+        def snapshot(role,project):
+            self.assertEqual(role,"team-a")
+            (project/"models/semantic_models/team_c").mkdir(parents=True)
+            (project/"models/semantic_models/team_c/fi.yml").write_text(
+                "version: 2\\nmodels:\\n  - name: stg_team_c_positions\\n"
+                "    config:\\n      meta:\\n        uses:\\n          name: cdo.position\\n          version: 1\\n"
+            )
+            (project/"dbt_project.yml").write_text("name: linked\\nprofile: linked\\n")
+            return {**connection,"revision":"a"*40}
+        def runner(step,argv,cwd,env=None,timeout=65):
+            calls.append(step)
+            if step == "Load approved CDO contracts":
+                (Path(argv[-1])/"src").mkdir(parents=True)
+                (Path(argv[-1])/"contracts").mkdir()
+            if step == "CDO inheritance compiler":
+                file=Path(cwd)/"models/semantic_models/team_c/fi.yml"
+                self.assertIn("uses:",file.read_text())
+                file.write_text("version: 2\\nmodels:\\n  - name: stg_team_c_positions\\n")
+            if step == "dbt Core parse":
+                file=Path(cwd)/"models/semantic_models/team_c/fi.yml"
+                self.assertNotIn("uses:",file.read_text())
+                (Path(cwd)/"target").mkdir()
+                (Path(cwd)/"target/manifest.json").write_text("{}")
+            return "ok"
+        with patch("server.fast_validate.project_connections.connection_for",return_value=connection), \
+             patch("server.fast_validate.project_snapshot.snapshot",side_effect=snapshot), \
+             patch("server.fast_validate.shutil.which",return_value="/usr/bin/dbt"), \
+             patch.dict("os.environ",{"CDO_GOVERNANCE_PATH":""}):
+            result=validate_dbt(draft,runner=runner)
+        self.assertTrue(result["ok"],result)
+        self.assertLess(calls.index("CDO inheritance compiler"),calls.index("dbt Core parse"))
+        self.assertEqual(result["scope"],"staging")
+
     def test_staging_only_works_without_semantic_yaml(self):
         draft={"validationScope":"staging","role":"team-c","sourceModel":"new_fi",
                "sourceMode":"new","sourceSql":"select 1 as n"}
