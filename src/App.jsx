@@ -233,7 +233,7 @@ function App() {
               {compositionFiles.map(file => <button type="button" key={file}
                 className={'sidebar-composition-link' + (view === 'composition' && compositionFile === file ? ' selected' : '')}
                 title={file} onClick={() => openComposition(file)}>
-                <GitBranch size={14}/><span>{file.split('/').pop().replace(/\\.ya?ml$/, '')}</span>
+                <GitBranch size={14}/><span>{file.split('/').pop().replace(/\.ya?ml$/, '')}</span>
               </button>)}
               {!compositionFiles.length && !compositionLoading && <p className="muted">No published compositions.</p>}
             </nav>
