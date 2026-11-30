@@ -70,7 +70,7 @@ export async function listCompositionFiles({ token = '', fetchImpl = fetch } = {
   const directory = await github('/repos/' + COMPOSITION_REPO + '/contents/compositions?ref=main', token, fetchImpl)
   if (!Array.isArray(directory)) throw Error('Expected a directory of composition files.')
   return directory.filter(file => file.type === 'file' &&
-      /^compositions\\/[A-Za-z0-9_]+\\.ya?ml$/.test(file.path))
+      /^compositions\/[A-Za-z0-9_]+\.ya?ml$/.test(file.path))
     .map(file => file.path).sort()
 }
 
