@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
 import yaml from 'js-yaml'
-import { ChevronLeft, ChevronRight, CircleAlert, FolderTree, GitBranch, RotateCcw, Search, Upload, X, Database, Network } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleAlert, FolderTree, GitBranch, Plus, RotateCcw, Search, Upload, X, Database, Network } from 'lucide-react'
 import { toContractDocument, validateContract } from './domain/contracts/contracts.js'
 import ContractCanvas from './features/canvas/ContractCanvas.jsx'
 import ContractExplorer from './features/explorer/ContractExplorer.jsx'
 import ContractEditor from './features/editor/ContractEditor.jsx'
 import CompositionDesigner from './features/composition/CompositionDesigner.jsx'
+import { COMPOSITION_PATH, listCompositionFiles } from './services/github/compositionRegistry.js'
 
 import { fetchGovernanceContracts, validateContractSource } from './services/github/githubRegistry.js'
 import { restoreRegistryBaseline, persistRegistryBaseline } from './services/storage/registryCache.js'
@@ -33,6 +34,35 @@ function App() {
   const [sourceConfig, setSourceConfig] = useState({ repository: GOVERNANCE_REPO, branch: 'main' })
   const [sourceDraft, setSourceDraft] = useState({ repository: GOVERNANCE_REPO, branch: 'main' })
   const [sourceOpen, setSourceOpen] = useState(false)
+  const [compositionFiles, setCompositionFiles] = useState([COMPOSITION_PATH])
+  const [compositionFile, setCompositionFile] = useState(COMPOSITION_PATH)
+  const [compositionOpenRequest, setCompositionOpenRequest] = useState(0)
+  const [compositionCreateRequest, setCompositionCreateRequest] = useState(0)
+  const [compositionLoading, setCompositionLoading] = useState(false)
+  const [compositionError, setCompositionError] = useState('')
+  const refreshCompositionFiles = async (token = '') => {
+    setCompositionLoading(true)
+    setCompositionError('')
+    try {
+      const files = await listCompositionFiles({ token })
+      setCompositionFiles(files)
+    } catch (err) {
+      setCompositionError('Cannot load compositions: ' + err.message)
+    } finally { setCompositionLoading(false) }
+  }
+  useEffect(() => { refreshCompositionFiles() }, [])
+  const openComposition = file => {
+    setCompositionFile(file)
+    setCompositionCreateRequest(0)
+    setCompositionOpenRequest(current => current + 1)
+    setView('composition')
+    setNotice('')
+  }
+  const newComposition = () => {
+    setCompositionCreateRequest(current => current + 1)
+    setView('composition')
+    setNotice('')
+  }
   const syncGitHub = async (token = '', silent = false, selection = sourceConfig) => {
     setSyncingRegistry(true)
     try {
@@ -183,6 +213,32 @@ function App() {
           <div className="sidebar-tree-region">
             <ContractExplorer contracts={contracts} search={search} activeId={activeId} onOpen={open} onRemove={null} onAddChild={parent => addContract(true, parent)}/>
           </div>
+          <section className="sidebar-compositions" aria-label="Enterprise compositions">
+            <div className="sidebar-library-head">
+              <button type="button" className="sidebar-library-name sidebar-section-button"
+                onClick={() => openComposition(compositionFiles[0] || COMPOSITION_PATH)}
+                title="Open Enterprise Compositions">
+                <GitBranch size={17}/><strong>Enterprise Compositions</strong>
+                <span className="sidebar-count">{compositionFiles.length}</span>
+              </button>
+              <div className="sidebar-composition-actions">
+                <button type="button" className="sidebar-icon-action" disabled={compositionLoading}
+                  title="Refresh compositions from governance GitHub" aria-label="Refresh compositions"
+                  onClick={() => refreshCompositionFiles(githubToken)}><RotateCcw size={15}/></button>
+                <button type="button" className="sidebar-icon-action" title="Create enterprise composition"
+                  aria-label="Create enterprise composition" onClick={newComposition}><Plus size={16}/></button>
+              </div>
+            </div>
+            <nav className="sidebar-composition-list" aria-label="Saved enterprise compositions">
+              {compositionFiles.map(file => <button type="button" key={file}
+                className={'sidebar-composition-link' + (view === 'composition' && compositionFile === file ? ' selected' : '')}
+                title={file} onClick={() => openComposition(file)}>
+                <GitBranch size={14}/><span>{file.split('/').pop().replace(/\.ya?ml$/, '')}</span>
+              </button>)}
+              {!compositionFiles.length && !compositionLoading && <p className="muted">No published compositions.</p>}
+            </nav>
+            {compositionError && <p className="sidebar-composition-error" role="status">{compositionError}</p>}
+          </section>
           <div className="sidebar-bottom">
             <button className="sidebar-import-action" type="button" onClick={() => importRef.current?.click()}><Upload size={16}/> Import contract YAML</button>
             <input ref={importRef} accept=".yml,.yaml,text/yaml" type="file" hidden onChange={importContract}/>
@@ -193,10 +249,13 @@ function App() {
       <main className={`main-content ${view === 'canvas' ? 'canvas-main-content' : ''}`}>
         {view !== 'edit' && <nav className="cdo-workspace-tabs" aria-label="CDO workspace views">
           <button type="button" className={view === 'canvas' ? 'active' : ''} aria-current={view === 'canvas' ? 'page' : undefined} onClick={() => setView('canvas')}><Network size={16}/> Contract Graph</button>
-          <button type="button" className={view === 'composition' ? 'active' : ''} aria-current={view === 'composition' ? 'page' : undefined} onClick={() => setView('composition')}><GitBranch size={16}/> Enterprise Composition</button>
         </nav>}
         {notice && <div className="notice"><CircleAlert size={16}/><span>{notice}</span><button className="icon-quiet" onClick={() => setNotice('')}><X size={15}/></button></div>}
-        {view === 'composition' ? <CompositionDesigner githubToken={githubToken} onConnectGitHub={() => { setSourceOpen(true); setSidebarCollapsed(false); setNotice('Connect GitHub in the repository settings in the left panel (Contents and Pull requests: Read/Write).') }} onBack={() => setView('canvas')}/> : view === 'canvas' ? <>
+        {view === 'composition' ? <CompositionDesigner githubToken={githubToken}
+          initialFile={compositionFile} openRequest={compositionOpenRequest}
+          createRequest={compositionCreateRequest} onCreateHandled={() => setCompositionCreateRequest(0)}
+          onCatalogChange={setCompositionFiles}
+          onConnectGitHub={() => { setSourceOpen(true); setSidebarCollapsed(false); setNotice('Connect GitHub in the repository settings in the left panel (Contents and Pull requests: Read/Write).') }} onBack={() => setView('canvas')}/> : view === 'canvas' ? <>
           <div className="page-head"><h1>Contract Inheritance Graph</h1></div>
           <div className="graph-area"><ContractCanvas contracts={cards} onOpen={open} onCreateStandalone={() => addContract(false)} onCreateChild={parent => addContract(true, parent)}/></div>
         </> : active ? <ContractEditor

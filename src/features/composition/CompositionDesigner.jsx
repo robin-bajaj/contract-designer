@@ -25,7 +25,7 @@ const exportYaml = (name, contents) => {
 }
 
 /** Composition uses the same left-side form and right-side Live YAML layout as contract editing. */
-export default function CompositionDesigner({ githubToken, onConnectGitHub, onBack }) {
+export default function CompositionDesigner({ githubToken, onConnectGitHub, onBack, initialFile = COMPOSITION_PATH, openRequest = 0, createRequest = 0, onCreateHandled, onCatalogChange }) {
   const [loaded, setLoaded] = useState(null)
   const [selection, setSelection] = useState(blank)
   const [yamlText, setYamlText] = useState(() => selectionYaml(blank()))
@@ -35,8 +35,7 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
   const [publishing, setPublishing] = useState(false)
   const [error, setError] = useState('')
   const [pr, setPR] = useState(null)
-  const [compositionFile, setCompositionFile] = useState(COMPOSITION_PATH)
-  const [selectedFile, setSelectedFile] = useState(COMPOSITION_PATH)
+  const [compositionFile, setCompositionFile] = useState(initialFile)
   const [compositionFiles, setCompositionFiles] = useState([COMPOSITION_PATH])
   const [isNew, setIsNew] = useState(false)
   const [repo, setRepo] = useState('robin-bajaj/federated-semantic-poc')
@@ -69,17 +68,20 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
       const normalized = parseSelectionYaml(selectionYaml(result.selection || blank()))
       setLoaded(result)
       setCompositionFiles(result.compositionFiles.length ? result.compositionFiles : [COMPOSITION_PATH])
+      onCatalogChange?.(result.compositionFiles)
       if (!preserveDraft) {
         setSelection(normalized)
         setYamlText(selectionYaml(normalized))
         setCompositionFile(file)
-        setSelectedFile(file)
         setIsNew(false)
       }
     } catch (err) { setError(err.message) }
     finally { setLoading(false) }
   }
-  useEffect(() => { load() }, [])
+  useEffect(() => { load({ file: initialFile, preserveDraft: createRequest > 0 }) }, [initialFile, openRequest])
+  useEffect(() => {
+    if (createRequest > 0) { createNew(); onCreateHandled?.() }
+  }, [createRequest])
 
   const createNew = () => {
     const taken = new Set(compositionFiles)
@@ -142,12 +144,6 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
     <div className="editor-actions">
       <button type="button" className="outline" onClick={onBack}><ArrowLeft size={16}/> Back to Contracts</button>
       <div className="composition-workspace-actions">
-        <label>Saved Compositions
-          <select aria-label="Saved compositions" value={selectedFile} onChange={event => setSelectedFile(event.target.value)}>
-            {compositionFiles.map(file => <option value={file} key={file}>{file.split('/').pop()}</option>)}
-          </select>
-        </label>
-        <button type="button" className="outline" disabled={loading} onClick={() => load({ file: selectedFile })}>Open</button>
         <button type="button" className="primary" onClick={createNew}><Plus size={15}/> Create Composition</button>
         {!showYaml && <button type="button" className="outline" onClick={() => setShowYaml(true)}><Code2 size={16}/> Show YAML preview</button>}
       </div>
@@ -194,7 +190,7 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
         </div>
 
         <h3 className="section-title">Semantic Models</h3>
-        <p className="muted">Select compiled implementations. Required Position attributes are always included for each selected model.</p>
+        <p className="muted">Select each source's attributes independently. All checkboxes are editable; any unselected standard Position columns are NULL-padded for that source. Selected metrics still need their input attributes.</p>
         {!loaded && <p className="muted">Discover compiled source models to make selections.</p>}
         {loaded && models.length === 0 && <p className="muted">No compiled semantic models discovered. Verify the project and branch.</p>}
         {models.map(model => {
@@ -214,14 +210,11 @@ export default function CompositionDesigner({ githubToken, onConnectGitHub, onBa
               <p className="muted composition-team-help">Unique label for the originating team. It becomes the source_team column in the generated enterprise view, identifying record origins and distinguishing team-specific metrics.</p>
               <h4 className="composition-subheading">Attributes</h4>
               <div className="check-grid">
-                {model.attributes.map(attribute => {
-                  const required = CORE_ATTRIBUTES.includes(attribute.name)
-                  return <label className={'check-field' + (required ? ' composition-required-field' : '')} key={attribute.name}>
-                    <input type="checkbox" disabled={required} checked={selected.include.attributes.includes(attribute.name)}
+                {model.attributes.map(attribute => <label className="check-field" key={attribute.name}>
+                    <input type="checkbox" checked={selected.include.attributes.includes(attribute.name)}
                       onChange={event => patchSource(model.semantic_model, src => ({ ...src, include: { ...src.include, attributes: toggle(src.include.attributes, attribute.name, event.target.checked) } }))}/>
-                    <span>{attribute.name}<small>{attribute.data_type || ''}{required ? ' · required' : ''}</small></span>
-                  </label>
-                })}
+                    <span>{attribute.name}<small>{attribute.data_type || ''}</small></span>
+                  </label>)}
               </div>
               <h4 className="composition-subheading">Metrics</h4>
               {model.metrics.length === 0 && <p className="muted">No supported sum/count metrics.</p>}
