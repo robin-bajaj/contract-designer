@@ -153,3 +153,27 @@ test('arrows are not drawn backward through physically overlapping shapes',()=>{
 test('invalid shapes are ignored rather than producing NaN SVG paths',()=>{
   assert.equal(boundArrowBetween({left:0,top:0,width:0,height:150},rect(400,300)),null)
 })
+
+test('default layout aligns each contract version with its own children in non-overlapping groups', () => {
+  const graph = [
+    {id:'childA',name:'cdo.counterparty',version:1,uses:{name:'cdo.all',version:1}},
+    {id:'v2',name:'cdo.all',version:2},
+    {id:'childB',name:'cdo.position',version:1,uses:{name:'cdo.all',version:1}},
+    {id:'v1',name:'cdo.all',version:1},
+  ]
+  const {positions} = createLineageLayout(graph)
+  const parentCenter = positions.v1.x + 101
+  const childCenter = (positions.childA.x + positions.childB.x + 202) / 2
+  near(parentCenter, childCenter)
+  assert.equal(positions.childA.y, positions.childB.y)
+  assert.ok(positions.childA.y > positions.v1.y + NODE_HEIGHT)
+  const placed = Object.values(positions)
+  for (let i = 0; i < placed.length; i++) {
+    for (let j = i + 1; j < placed.length; j++) {
+      const a = placed[i], b = placed[j]
+      assert.ok(a.x + 202 <= b.x || b.x + 202 <= a.x ||
+        a.y + NODE_HEIGHT <= b.y || b.y + NODE_HEIGHT <= a.y, 'default blocks must not overlap')
+    }
+  }
+  assert.deepEqual(createLineageLayout([...graph].reverse()).positions, positions)
+})
