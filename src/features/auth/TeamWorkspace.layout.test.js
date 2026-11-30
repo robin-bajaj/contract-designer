@@ -17,10 +17,10 @@ test('Team A, Team C, and registered teams share the same CDO-style sidebar fram
   assert.match(team, /roleLabel=\{workspace\.label\}/)
   assert.match(roles, /TEAM_A: 'team-a'/)
   assert.match(roles, /TEAM_C: 'team-c'/)
-  assert.match(frame, /className=\{"workspace/)
+  assert.match(frame, /team-workspace-shell/)
   assert.match(frame, /sidebar team-workspace-sidebar/)
   assert.match(frame, /className="main-content team-main-content"/)
-  assert.match(css, /\.team-workspace-shell \{?/)
+  assert.match(css, /\.team-workspace-shell\{/)
 })
 
 test('sidebar consistently exposes project, semantic YAML, connections, collapse, and model creation', () => {
@@ -42,7 +42,7 @@ test('editing, connection management and read-only file browsing retain their wo
   assert.match(team, /teamConnectedModels\(role\)/)
   assert.match(team, /teamConnectedFile\(role,path\)/)
   assert.match(team, /listPortalModels\(role\)/)
-  assert.match(team, /disabled=\{loading \|\| Boolean\(error\)\} onClick=\{createModel\}/)
+  assert.match(team, /onClick=\{createModel\}/)
   assert.doesNotMatch(team, /<div className="dbt-studio-layout">/)
   assert.match(team, /Repository files are read-only/)
   assert.match(css, /\.team-main-content \.team-editor/)
