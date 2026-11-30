@@ -423,3 +423,40 @@
   outline: 2px solid #9eaea5;
   outline-offset: 1px;
 }
+
+/* Enterprise Composition reuses the same compact form / Live YAML split as contract editing. */
+.composition-workspace{width:100%;min-width:0}
+.composition-workspace .editor-panel{width:100%}
+.composition-workspace .form-grid label{min-width:0}
+.composition-workspace .form-grid input[readonly],
+.composition-workspace .full-field input[readonly]{
+  background-color:#eef1ef;border-color:#c5d0ca;color:#586961;cursor:default;caret-color:transparent
+}
+.composition-workspace .form-grid input[readonly]:focus-visible,
+.composition-workspace .full-field input[readonly]:focus-visible{
+  outline:2px solid #9eaea5;outline-offset:1px
+}
+.composition-workspace .composition-version-field{max-width:calc(50% - 6px)}
+.composition-discovery-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 0}
+.composition-discovery-actions .muted{flex:1;min-width:220px}
+.composition-workspace .composition-model{border:1px solid #d4e8dc;border-radius:6px;padding:9px 10px;margin-top:9px;background:#fff}
+.composition-workspace .composition-model-select{padding:8px 9px}
+.composition-model-summary{display:flex;flex-direction:column;min-width:0;gap:3px;overflow-wrap:anywhere}
+.composition-model-summary strong{font-size:12px}
+.composition-model-summary small{color:#7c8b82;font-size:10px;line-height:1.4}
+.composition-model-path{font-size:10px;color:#789083;overflow-wrap:anywhere;margin:5px 0 0 32px}
+.composition-model-settings{margin-top:10px;padding:11px;border-radius:6px;background:#f7faf8;border:1px solid #e0eee5}
+.composition-model-settings .composition-team-field{max-width:420px;margin-top:0}
+.composition-subheading{color:#334e3d;font-size:12px;margin:15px 0 7px}
+.composition-model-settings .check-field{min-width:0}
+.composition-model-settings .check-field>span{min-width:0;overflow-wrap:anywhere}
+.composition-model-settings .check-field small{display:block;margin-top:3px;color:#7b8e83;font-size:10px}
+.composition-model-settings .composition-required-field{background:#eef3f0}
+.composition-model-settings .composition-required-field input{cursor:not-allowed}
+.composition-pr-result{font-size:11px;color:#176c47;display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:4px 0 0}
+.composition-pr-result a{color:#086941}
+.composition-workspace .validation.invalid{display:flex;gap:7px;white-space:pre-wrap}
+@container (max-width:680px){
+  .composition-workspace .form-grid{grid-template-columns:1fr}
+  .composition-workspace .composition-version-field{max-width:none}
+}
