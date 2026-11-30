@@ -409,3 +409,17 @@
 /* Child contract YAML paths use the same secondary-label styling as details. */
 .editor-split-layout .contract-yaml-key{display:inline-block;margin-left:8px;font-size:11px;font-weight:500;color:#70867a;vertical-align:baseline}
 .editor-split-layout .form-grid label>small{font-size:11px;font-weight:500;color:#70867a;overflow-wrap:anywhere}
+
+
+/* Parent references are fixed when a child is created; distinguish from editable fields. */
+.editor-split-layout .child-parent-fields input[readonly] {
+  background-color: #eef1ef;
+  border-color: #c5d0ca;
+  color: #586961;
+  cursor: default;
+  caret-color: transparent;
+}
+.editor-split-layout .child-parent-fields input[readonly]:focus-visible {
+  outline: 2px solid #9eaea5;
+  outline-offset: 1px;
+}
