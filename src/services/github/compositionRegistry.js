@@ -107,6 +107,40 @@ export function validateComposition(selection, models) {
   return errors
 }
 
+// Strict two-way YAML editing: unsupported keys must not silently disappear.
+export function parseSelectionYaml(source) {
+  const doc = yaml.load(source)
+  const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+  const onlyKeys = (value, keys) => record(value) && Object.keys(value).every(key => keys.includes(key))
+  if (!onlyKeys(doc, ['name', 'contract', 'sources', 'enterprise_metrics']) ||
+      typeof doc.name !== 'string' || !onlyKeys(doc.contract, ['name', 'version']) ||
+      typeof doc.contract.name !== 'string' || !Number.isSafeInteger(doc.contract.version) ||
+      !Array.isArray(doc.sources) || !Array.isArray(doc.enterprise_metrics) ||
+      !doc.enterprise_metrics.every(metric => typeof metric === 'string')) {
+    throw Error('Composition YAML requires name, contract, sources and enterprise_metrics with supported fields.')
+  }
+  for (const src of doc.sources) {
+    if (!onlyKeys(src, ['semantic_model', 'source_team', 'include']) ||
+        typeof src.semantic_model !== 'string' || typeof src.source_team !== 'string' ||
+        !onlyKeys(src.include, ['attributes', 'metrics']) ||
+        !Array.isArray(src.include.attributes) || !Array.isArray(src.include.metrics) ||
+        !src.include.attributes.every(name => typeof name === 'string') ||
+        !src.include.metrics.every(name => typeof name === 'string')) {
+      throw Error('Each source requires semantic_model, source_team and include lists of attribute/metric names.')
+    }
+  }
+  return {
+    name: doc.name,
+    contract: { name: doc.contract.name, version: doc.contract.version },
+    sources: doc.sources.map(src => ({
+      semantic_model: src.semantic_model,
+      source_team: src.source_team,
+      include: { attributes: [...src.include.attributes], metrics: [...src.include.metrics] },
+    })),
+    enterprise_metrics: [...doc.enterprise_metrics],
+  }
+}
+
 export function selectionYaml(selection) {
   return yaml.dump(selection, { noRefs: true, lineWidth: 100, sortKeys: false })
 }

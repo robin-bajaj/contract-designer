@@ -1,128 +1,263 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, RotateCcw, GitPullRequest } from 'lucide-react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CORE_ATTRIBUTES, ENTERPRISE_METRICS, loadComposition,
-  validateComposition, selectionYaml, publishCompositionPR,
+  ArrowLeft, Check, CheckCircle2, CircleAlert, ClipboardCopy, Code2,
+  Download, GitPullRequest, LockKeyhole, RotateCcw, X,
+} from 'lucide-react'
+import {
+  COMPOSITION_PATH, COMPOSITION_REPO, CORE_ATTRIBUTES, ENTERPRISE_METRICS,
+  loadComposition, validateComposition, selectionYaml, parseSelectionYaml, publishCompositionPR,
 } from '../../services/github/compositionRegistry.js'
 
-const blank = () => ({ name: 'cdo_enterprise_positions', contract: { name: 'cdo.position', version: 1 }, sources: [], enterprise_metrics: [...ENTERPRISE_METRICS] })
-const pane = { background: '#fff', padding: 20, border: '1px solid #d9e3dd', borderRadius: 10, marginBottom: 16 }
-const inputStyle = { padding: '9px 11px', border: '1px solid #c8d7ce', borderRadius: 6, width: '100%' }
-const checkboxLabel = { display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 13 }
-export default function CompositionDesigner({ githubToken, setGithubToken, onBack }) {
+const blank = () => ({
+  name: 'cdo_enterprise_positions',
+  contract: { name: 'cdo.position', version: 1 },
+  sources: [],
+  enterprise_metrics: [...ENTERPRISE_METRICS],
+})
+
+const exportYaml = (name, contents) => {
+  const url = URL.createObjectURL(new Blob([contents], { type: 'text/yaml' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+/** Composition uses the same left-side form and right-side Live YAML layout as contract editing. */
+export default function CompositionDesigner({ githubToken, onConnectGitHub, onBack }) {
   const [loaded, setLoaded] = useState(null)
   const [selection, setSelection] = useState(blank)
+  const [yamlText, setYamlText] = useState(() => selectionYaml(blank()))
+  const [yamlIssue, setYamlIssue] = useState('')
+  const [showYaml, setShowYaml] = useState(true)
+  const [copyState, setCopyState] = useState('idle')
   const [loading, setLoading] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [error, setError] = useState('')
   const [pr, setPR] = useState(null)
   const [repo, setRepo] = useState('robin-bajaj/federated-semantic-poc')
   const [ref, setRef] = useState('generated/production')
+  const copyTimeout = useRef(null)
   const models = loaded?.models || []
-  const update = next => { setSelection(next); setPR(null) }
+  const errors = useMemo(
+    () => loaded ? validateComposition(selection, models) : [],
+    [selection, loaded],
+  )
+  const usedNames = new Set(selection.sources.map(src => src.semantic_model))
+  const connected = Boolean(githubToken?.trim())
+
+  useEffect(() => () => { if (copyTimeout.current) clearTimeout(copyTimeout.current) }, [])
+
+  const update = next => {
+    setSelection(next)
+    setYamlText(selectionYaml(next))
+    setYamlIssue('')
+    setCopyState('idle')
+    setPR(null)
+  }
   const load = async () => {
-    setLoading(true); setError('')
+    setLoading(true)
+    setError('')
+    setPR(null)
     try {
       const result = await loadComposition({ token: githubToken, repo, ref })
+      const next = result.selection || blank()
+      // Reject unexpected YAML structures instead of dropping source definitions.
+      const normalized = parseSelectionYaml(selectionYaml(next))
       setLoaded(result)
-      setSelection(result.selection || blank())
+      setSelection(normalized)
+      setYamlText(selectionYaml(normalized))
+      setYamlIssue('')
     } catch (err) { setError(err.message) }
     finally { setLoading(false) }
   }
-  useEffect(() => { load() }, []) // Explicit refresh to avoid token/ref changes resetting draft.
-  const errors = useMemo(() => loaded ? validateComposition(selection, models) : [], [selection, loaded])
-  const usedNames = new Set(selection.sources.map(src => src.semantic_model))
+  useEffect(() => { load() }, []) // Refresh explicitly so changing source fields never resets a draft.
+
+  const editYaml = text => {
+    setYamlText(text)
+    setCopyState('idle')
+    setPR(null)
+    try {
+      const candidate = parseSelectionYaml(text)
+      const issues = loaded ? validateComposition(candidate, models) : ['Discover source models before editing the selection.']
+      if (issues.length) throw Error(issues.join('\n'))
+      setSelection(candidate)
+      setYamlIssue('')
+    } catch (err) { setYamlIssue(err.message) }
+  }
+
   const chooseModel = (model, active) => {
-    if (!active) return update({ ...selection, sources: selection.sources.filter(src => src.semantic_model !== model.semantic_model) })
+    if (!active) {
+      return update({ ...selection, sources: selection.sources.filter(src => src.semantic_model !== model.semantic_model) })
+    }
     const existingTeams = new Set(selection.sources.map(src => src.source_team))
     let source_team = model.source_team, index = 2
     while (existingTeams.has(source_team)) source_team = model.source_team + '_' + index++
     const names = model.attributes.map(field => field.name)
     const selectedAttributes = names.filter(name => CORE_ATTRIBUTES.includes(name))
     update({ ...selection, sources: [...selection.sources, {
-      semantic_model: model.semantic_model, source_team,
+      semantic_model: model.semantic_model,
+      source_team,
       include: { attributes: selectedAttributes, metrics: [] },
     }] })
   }
-  const patchSource = (name, fn) => update({ ...selection,
-    sources: selection.sources.map(src => src.semantic_model === name ? fn(src) : src) })
+  const patchSource = (name, fn) => update({
+    ...selection,
+    sources: selection.sources.map(src => src.semantic_model === name ? fn(src) : src),
+  })
   const toggle = (values, name, active) => active ? [...values, name] : values.filter(item => item !== name)
+
+  const copyYaml = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(yamlText)
+      setCopyState('copied')
+    } catch { setCopyState('error') }
+    if (copyTimeout.current) clearTimeout(copyTimeout.current)
+    copyTimeout.current = setTimeout(() => setCopyState('idle'), 1600)
+  }
   const publish = async () => {
-    if (errors.length) { setError(errors.join(' ')); return }
-    setPublishing(true); setError('')
+    if (!loaded || yamlIssue || errors.length || !connected || publishing) return
+    setPublishing(true)
+    setError('')
+    setPR(null)
     try {
       const result = await publishCompositionPR({ selection, models, token: githubToken })
       setPR(result)
     } catch (err) { setError(err.message) }
     finally { setPublishing(false) }
   }
+  const exportSelection = () => {
+    if (!loaded || yamlIssue || errors.length) return
+    exportYaml(COMPOSITION_PATH.split('/').pop(), yamlText)
+  }
 
-  return <section className="composition-workspace" style={{ padding: '24px 30px', width: '100%', maxWidth: 1200, margin: '0 auto' }}>
-    <button className="outline" onClick={onBack}>← Back to contracts</button>
-    <div style={{ margin: '20px 0 24px' }}>
-      <h1 style={{ marginBottom: 7 }}>Enterprise Composition</h1>
-      <p>CDO selects the validated team semantic models, attributes and metrics that form Enterprise Position. Changes are proposed for governance review, never written directly to main.</p>
+  return <section className="composition-workspace">
+    <div className="editor-actions">
+      <button type="button" className="outline" onClick={onBack}><ArrowLeft size={16}/> Back to Contracts</button>
+      {!showYaml && <button type="button" className="outline" onClick={() => setShowYaml(true)}><Code2 size={16}/> Show YAML preview</button>}
     </div>
-    <div style={pane}>
-      <h3 style={{ marginTop: 0 }}>Source project discovery</h3>
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr auto', gap: 12, alignItems: 'end' }}>
-        <label>Connected GitHub dbt repository<input aria-label="dbt repository" style={inputStyle} value={repo} onChange={e => setRepo(e.target.value)}/></label>
-        <label>Compiled branch<input aria-label="Compiled branch" style={inputStyle} value={ref} onChange={e => setRef(e.target.value)}/></label>
-        <button className="outline" onClick={load} disabled={loading}><RotateCcw size={15}/>{loading ? 'Discovering...' : 'Discover'}</button>
+    <section className="github-publish-panel github-publish-compact" aria-label="Composition publishing">
+      <div className="github-publish-summary">
+        <div><strong>Publish for review</strong><p className="muted">{COMPOSITION_REPO} · {COMPOSITION_PATH}</p></div>
+        <div className="github-publish-controls">
+          {!connected && <button type="button" className="outline" onClick={onConnectGitHub}><LockKeyhole size={15}/> Connect GitHub</button>}
+          <button type="button" className="primary" disabled={!loaded || !connected || publishing || Boolean(yamlIssue) || errors.length > 0} onClick={publish}>
+            <GitPullRequest size={16}/>{publishing ? 'Creating PR...' : 'Create pull request'}
+          </button>
+        </div>
       </div>
-      <p style={{ fontSize: 12, color: '#627469' }}>Reads compiled dbt YAML from the selected GitHub branch. Models still containing custom CDO inheritance metadata are excluded until compilation and promotion.</p>
-    </div>
-    {error && <p role="alert" style={{ background: '#fff2f0', color: '#9c2b25', padding: 12, borderRadius: 7, whiteSpace: 'pre-line' }}>{error}</p>}
-    {loaded && <>
-      <div style={pane}>
-        <h3 style={{ marginTop: 0 }}>Available semantic models ({models.length})</h3>
-        {models.length === 0 && <p>No compiled semantic models discovered. Verify the project and deployment branch.</p>}
-        {models.map(model => <div key={model.semantic_model} style={{ padding: '11px 0', borderBottom: '1px solid #e5ece7' }}>
-          <label style={checkboxLabel}>
-            <input type="checkbox" checked={usedNames.has(model.semantic_model)} onChange={e => chooseModel(model, e.target.checked)}/>
-            <strong>{model.semantic_model}</strong>
-            <span style={{ color: '#66766e' }}>{model.owner || model.source_team}</span>
-          </label>
-          <small style={{ marginLeft: 22, color: '#68766f' }}>{model.path} · {model.attributes.length} attributes · {model.metrics.length} supported metrics</small>
-          {selection.sources.filter(src => src.semantic_model === model.semantic_model).map(src => <div key={src.semantic_model} style={{ margin: '12px 0 12px 24px', padding: 15, background: '#f6f8f6', borderRadius: 8 }}>
-            <label style={{ display: 'block', fontSize: 13, maxWidth: 330 }}>Unique enterprise source-team identifier
-              <input style={inputStyle} value={src.source_team} onChange={e => patchSource(src.semantic_model, old => ({ ...old, source_team: e.target.value }))}/>
+      <p className="muted">Compositions are submitted to GitHub for review; source models and approved contracts are not changed. Connect GitHub from the repository settings in the left panel.</p>
+      {pr && <p className="composition-pr-result" role="status">
+        <CheckCircle2 size={15}/> <a href={pr.url} target="_blank" rel="noopener noreferrer">Governance PR #{pr.number}</a> created. Review and merge, then update the release governance commit pin.
+      </p>}
+    </section>
+    {error && <div className="validation invalid" role="alert"><CircleAlert size={16}/><span>{error}</span></div>}
+    <div className={'editor-split-layout' + (showYaml ? ' has-yaml' : '')}>
+      <div className="editor-panel">
+        <div className="editor-intro">
+          <span className="eyebrow">ENTERPRISE COMPOSITION</span>
+          <p>Select validated team semantic models, attributes and metrics for Enterprise Position.</p>
+        </div>
+
+        <h3 className="section-title">Composition Details</h3>
+        <div className="form-grid">
+          <label>Name<input value={selection.name} readOnly aria-label="Composition name (read-only)"/></label>
+          <label>Contract<input value={selection.contract.name} readOnly aria-label="Governing contract (read-only)"/></label>
+        </div>
+        <label className="full-field composition-version-field">Contract Version<input value={selection.contract.version} readOnly aria-label="Governing contract version (read-only)"/></label>
+
+        <h3 className="section-title">Source Project</h3>
+        <div className="form-grid">
+          <label>Repository<input aria-label="dbt repository" value={repo} onChange={event => setRepo(event.target.value)}/></label>
+          <label>Branch<input aria-label="Compiled branch" value={ref} onChange={event => setRef(event.target.value)}/></label>
+        </div>
+        <div className="composition-discovery-actions">
+          <button type="button" className="outline" onClick={load} disabled={loading}><RotateCcw size={15}/>{loading ? 'Discovering...' : 'Discover Models'}</button>
+          <p className="muted">Reads compiled dbt YAML from the selected branch. Models with uncompiled inheritance metadata are excluded.</p>
+        </div>
+
+        <h3 className="section-title">Semantic Models</h3>
+        <p className="muted">Select compiled implementations. Required Position attributes are always included for each selected model.</p>
+        {!loaded && <p className="muted">Discover compiled source models to make selections.</p>}
+        {loaded && models.length === 0 && <p className="muted">No compiled semantic models discovered. Verify the project and branch.</p>}
+        {models.map(model => {
+          const selected = selection.sources.find(src => src.semantic_model === model.semantic_model)
+          return <div className="composition-model" key={model.semantic_model}>
+            <label className="check-field composition-model-select">
+              <input type="checkbox" checked={usedNames.has(model.semantic_model)} onChange={event => chooseModel(model, event.target.checked)}/>
+              <span className="composition-model-summary"><strong>{model.semantic_model}</strong>
+                <small>{model.owner || model.source_team} · {model.attributes.length} attributes · {model.metrics.length} metrics</small>
+              </span>
             </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, marginTop: 15 }}>
-              <div><strong>Attributes</strong>{model.attributes.map(attribute => <label key={attribute.name} style={checkboxLabel}>
-                <input type="checkbox" checked={src.include.attributes.includes(attribute.name)} disabled={CORE_ATTRIBUTES.includes(attribute.name)}
-                  onChange={e => patchSource(src.semantic_model, old => ({ ...old, include: { ...old.include, attributes: toggle(old.include.attributes, attribute.name, e.target.checked) } }))}/>
-                {attribute.name} <small style={{ color: '#77827c' }}>{attribute.data_type || ''}{CORE_ATTRIBUTES.includes(attribute.name) ? ' · required' : ''}</small>
-              </label>)}</div>
-              <div><strong>Metrics</strong>{model.metrics.length === 0 && <p style={{ fontSize: 12 }}>No supported sum/count metrics</p>}
-                {model.metrics.map(metric => <label key={metric.name} style={checkboxLabel}>
-                  <input type="checkbox" checked={src.include.metrics.includes(metric.name)}
-                    onChange={e => patchSource(src.semantic_model, old => ({ ...old, include: { ...old.include, metrics: toggle(old.include.metrics, metric.name, e.target.checked) } }))}/>
-                  {metric.name} <small style={{ color: '#77827c' }}>({metric.agg} {metric.expr})</small>
-                </label>)}</div>
-            </div>
-          </div>)}
-        </div>)}
+            <p className="composition-model-path">{model.path}</p>
+            {selected && <div className="composition-model-settings">
+              <label className="full-field composition-team-field">Source Team
+                <input value={selected.source_team} aria-label={'Source team for ' + model.semantic_model} onChange={event => patchSource(model.semantic_model, src => ({ ...src, source_team: event.target.value }))}/>
+              </label>
+              <h4 className="composition-subheading">Attributes</h4>
+              <div className="check-grid">
+                {model.attributes.map(attribute => {
+                  const required = CORE_ATTRIBUTES.includes(attribute.name)
+                  return <label className={'check-field' + (required ? ' composition-required-field' : '')} key={attribute.name}>
+                    <input type="checkbox" disabled={required} checked={selected.include.attributes.includes(attribute.name)}
+                      onChange={event => patchSource(model.semantic_model, src => ({ ...src, include: { ...src.include, attributes: toggle(src.include.attributes, attribute.name, event.target.checked) } }))}/>
+                    <span>{attribute.name}<small>{attribute.data_type || ''}{required ? ' · required' : ''}</small></span>
+                  </label>
+                })}
+              </div>
+              <h4 className="composition-subheading">Metrics</h4>
+              {model.metrics.length === 0 && <p className="muted">No supported sum/count metrics.</p>}
+              <div className="check-grid">
+                {model.metrics.map(metric => <label className="check-field" key={metric.name}>
+                  <input type="checkbox" checked={selected.include.metrics.includes(metric.name)}
+                    onChange={event => patchSource(model.semantic_model, src => ({ ...src, include: { ...src.include, metrics: toggle(src.include.metrics, metric.name, event.target.checked) } }))}/>
+                  <span>{metric.name}<small>{metric.agg} · {metric.expr}</small></span>
+                </label>)}
+              </div>
+            </div>}
+          </div>
+        })}
+
+        <h3 className="section-title">Enterprise Metrics</h3>
+        <p className="muted">Choose centrally governed Enterprise Position metrics.</p>
+        <div className="check-grid">
+          {ENTERPRISE_METRICS.map(metric => <label className="check-field" key={metric}>
+            <input type="checkbox" checked={selection.enterprise_metrics.includes(metric)}
+              onChange={event => update({ ...selection, enterprise_metrics: toggle(selection.enterprise_metrics, metric, event.target.checked) })}/>
+            <span>{metric}</span>
+          </label>)}
+        </div>
+
+        {loaded && <div className={'validation ' + (errors.length || yamlIssue ? 'invalid' : 'valid')} role="status">
+          {errors.length || yamlIssue
+            ? <div><strong>Resolve before publishing:</strong>{errors.map((item, i) => <div key={i}>{item}</div>)}{yamlIssue && <div>YAML edits not applied: {yamlIssue}</div>}</div>
+            : <><CheckCircle2 size={17}/> Local selection checks passed. Full governance and dbt validation runs in CI.</>}
+        </div>}
       </div>
-      <div style={pane}>
-        <h3 style={{ marginTop: 0 }}>Enterprise metrics</h3>
-        {ENTERPRISE_METRICS.map(metric => <label key={metric} style={checkboxLabel}>
-          <input type="checkbox" checked={selection.enterprise_metrics.includes(metric)} onChange={e => update({ ...selection, enterprise_metrics: toggle(selection.enterprise_metrics, metric, e.target.checked) })}/>
-          {metric}
-        </label>)}
-      </div>
-      <div style={pane}>
-        <h3 style={{ marginTop: 0 }}>Governance selection YAML</h3>
-        <p style={{ fontSize: 12 }}>Exact format used by the approved CDO Position composer; source definitions and governed contracts are not overwritten.</p>
-        <pre style={{ background: '#f4f7f5', padding: 16, borderRadius: 7, maxHeight: 370, overflow: 'auto', fontSize: 12, whiteSpace: 'pre-wrap' }}>{selectionYaml(selection)}</pre>
-        {errors.length ? <div role="alert"><strong>Resolve before PR:</strong><ul>{errors.map((msg, i) => <li key={i}>{msg}</li>)}</ul></div> :
-          <p style={{ color: '#16734c', display: 'flex', gap: 8, alignItems: 'center' }}><CheckCircle2 size={16}/> Selection structure valid. Full governance/dbt validation must pass in CI.</p>}
-        <label style={{ display: 'block', maxWidth: 470, marginTop: 15 }}>GitHub token (not saved in browser storage)
-          <input aria-label="GitHub token" type="password" autoComplete="off" style={inputStyle} value={githubToken} onChange={e => setGithubToken(e.target.value)} placeholder="Token with governance repository Contents + PR write access"/>
-        </label>
-        <button style={{ marginTop: 14 }} className="primary" disabled={publishing || errors.length > 0} onClick={publish}><GitPullRequest size={16}/>{publishing ? 'Creating PR...' : 'Save selection to GitHub (PR)'}</button>
-        {pr && <p role="status"><a target="_blank" rel="noopener noreferrer" href={pr.url}>Governance PR #{pr.number} created</a>. Review and merge the PR, then update the release governance commit pin before promoting.</p>}
-      </div>
-    </>}
+
+      {showYaml && <aside className="yaml-preview yaml-side-panel" aria-label="Live YAML preview">
+        <div className="yaml-head">
+          <div className="yaml-file-label"><Code2 size={18}/><div>
+            <strong>Live YAML preview</strong>
+            <small>{COMPOSITION_PATH.split('/').pop()} · enterprise composition</small>
+          </div></div>
+          <div className="yaml-buttons">
+            <button type="button" className={'outline yaml-copy-button' + (copyState === 'copied' ? ' copied' : '')}
+              onClick={copyYaml} aria-label={copyState === 'copied' ? 'YAML copied to clipboard' : 'Copy YAML'}>
+              {copyState === 'copied' ? <Check size={15}/> : <ClipboardCopy size={15}/>}
+              <span aria-live="polite">{copyState === 'copied' ? 'Copied!' : copyState === 'error' ? 'Copy failed' : 'Copy YAML'}</span>
+            </button>
+            <button type="button" className="outline" disabled={!loaded || Boolean(yamlIssue) || errors.length > 0} onClick={exportSelection}>
+              <Download size={15}/> Export Composition YAML
+            </button>
+            <button type="button" className="icon-quiet" aria-label="Hide YAML preview" title="Hide YAML preview" onClick={() => setShowYaml(false)}><X size={16}/></button>
+          </div>
+        </div>
+        <textarea className="cdo-yaml-editor" aria-label="Editable composition YAML" spellCheck={false} value={yamlText} onChange={event => editYaml(event.target.value)}/>
+        {yamlIssue && <p className="cdo-yaml-error" role="alert">YAML not applied: {yamlIssue}</p>}
+      </aside>}
+    </div>
   </section>
 }
