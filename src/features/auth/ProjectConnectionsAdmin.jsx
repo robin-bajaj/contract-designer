@@ -1,6 +1,7 @@
 import React,{useState,useEffect} from 'react'
 import {ArrowLeft,CheckCircle2,Cloud,Database,GitBranch,Link2,ShieldCheck} from 'lucide-react'
 import {leadDiscoverProjects,leadPreviewProject,leadConnectProject,leadGithubStatus,leadConnectGithubToken,leadDisconnectGithub} from '../../services/portal/projectConnectionApi.js'
+import DatabaseConnectionPanel from './DatabaseConnectionPanel.jsx'
 import './ProjectConnectionsAdmin.css'
 
 /** Local POC dbt Cloud onboarding, without a redundant Team Lead code.
@@ -22,6 +23,7 @@ export default function ProjectConnectionsAdmin({role,onBack}) {
   const [githubError,setGithubError]=useState('')
   const [githubLoading,setGithubLoading]=useState(false)
   const [githubToken,setGithubToken]=useState('')
+  const [activeSection,setActiveSection]=useState('dbt')
   const refreshGithub=async()=>{try{setGithub(await leadGithubStatus(role));setGithubError('')}catch(e){setGithubError(e.message)}}
   useEffect(()=>{refreshGithub()},[role])
   const connectGithub=async(e)=>{
@@ -75,15 +77,25 @@ export default function ProjectConnectionsAdmin({role,onBack}) {
     <div className="project-connect-heading">
       <button type="button" className="outline" onClick={onBack}><ArrowLeft size={15}/> Back to {team} workspace</button>
       <div><span className="team-label">{team.toUpperCase()} · PROJECT ONBOARDING</span>
-        <h1>Manage project connections</h1>
-        <p>A {team} Lead connects the team's existing dbt Cloud project once. Other team developers can then discover its models without entering database or GitHub credentials.</p>
+        <h1>Manage Connections</h1>
+        <p>Connect your existing dbt Cloud project, GitHub repository and optional read-only database. Team models remain owned by their team.</p>
       </div>
     </div>
-    <div className="project-connect-diagram">
-      <span><Cloud size={18}/> Existing dbt Cloud project</span><Link2 size={18}/>
-      <span><GitBranch size={18}/> Linked GitHub repository</span><Link2 size={18}/>
-      <span><Database size={18}/> {team} workspace</span>
-    </div>
+    <nav className="project-connection-tabs" aria-label="Connection types">
+      <button type="button" aria-current={activeSection === 'dbt' ? 'page' : undefined}
+        className={activeSection === 'dbt' ? 'active' : ''} onClick={() => setActiveSection('dbt')}>
+        <Cloud size={16}/> dbt Cloud
+      </button>
+      <button type="button" aria-current={activeSection === 'github' ? 'page' : undefined}
+        className={activeSection === 'github' ? 'active' : ''} onClick={() => setActiveSection('github')}>
+        <GitBranch size={16}/> GitHub
+      </button>
+      <button type="button" aria-current={activeSection === 'database' ? 'page' : undefined}
+        className={activeSection === 'database' ? 'active' : ''} onClick={() => setActiveSection('database')}>
+        <Database size={16}/> Database
+      </button>
+    </nav>
+    {activeSection === 'dbt' && <>
     {saved ? <section className="project-connect-panel">
       <h2><CheckCircle2 size={20}/> Connection saved</h2>
       <div className="project-connect-connected"><CheckCircle2 size={19}/>
@@ -138,6 +150,8 @@ export default function ProjectConnectionsAdmin({role,onBack}) {
       {error && <p className="project-connect-error" role="alert">{error}</p>}
       <small>Local development only: this screen has no sign-in or Team Lead authentication. Do not expose the portal publicly. Production requires company SSO and team permissions. Service tokens are encrypted server-side, and never saved to browser storage.</small>
     </section>}
+    </>}
+    {activeSection === 'github' && <>
     <section className="project-connect-panel" aria-label="GitHub token connection">
       <h2><GitBranch size={20}/> GitHub repository access</h2>
       <p>Connect the exact repository already linked to this team's dbt project. Use a fine-grained GitHub personal access token restricted to that repository. For browsing, grant <strong>Contents: Read-only</strong>. To create model pull requests, grant <strong>Contents: Read and write</strong> and <strong>Pull requests: Read and write</strong>.</p>
@@ -163,6 +177,11 @@ export default function ProjectConnectionsAdmin({role,onBack}) {
       {githubError && <p className="project-connect-error" role="alert">{githubError}</p>}
       <small>Generate a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">fine-grained GitHub token</a> with access only to the repository above. The token is verified against GitHub, encrypted on the local backend and erased from the form after success. No GitHub token is stored in browser storage. This localhost POC has no authentication; do not deploy publicly. PR publishing is not enabled yet.</small>
     </section>
-    <p className="project-connect-footnote">This first milestone provides read-only discovery of existing SQL, YAML and CDO references. Remote editing, live database execution and PR publication are not yet connected. No warehouse password is requested.</p>
+    </>}
+    {activeSection === 'database' && <DatabaseConnectionPanel role={role}/>}
+    <p className="project-connect-footnote">
+      Connections are stored on the local backend. Database credentials prepare a future central validator;
+      dbt builds and CI enforcement remain unchanged.
+    </p>
   </main>
 }
