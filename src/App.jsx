@@ -5,6 +5,7 @@ import { toContractDocument, validateContract } from './domain/contracts/contrac
 import ContractCanvas from './features/canvas/ContractCanvas.jsx'
 import ContractExplorer from './features/explorer/ContractExplorer.jsx'
 import ContractEditor from './features/editor/ContractEditor.jsx'
+import CompositionDesigner from './features/composition/CompositionDesigner.jsx'
 
 import { fetchGovernanceContracts } from './services/github/githubRegistry.js'
 import { restoreRegistryBaseline, persistRegistryBaseline } from './services/storage/registryCache.js'
@@ -133,6 +134,7 @@ function App() {
         {!sidebarCollapsed && <>
         <div className="search"><Search size={17}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search contracts..."/></div>
         <div className="folder-label"><FolderTree size={17}/> My Contracts</div>
+        <button className="outline stretch" onClick={() => { setView("composition"); setNotice(""); }} style={{ marginBottom: 12 }}>Enterprise Composition</button>
         <button className="outline stretch" disabled={syncingRegistry} onClick={() => syncGitHub(githubToken)}><RotateCcw size={15}/>{syncingRegistry ? "Syncing GitHub..." : "Sync from GitHub"}</button>
         {registryStatus && <p className="registry-sync-status" role="status">{registryStatus}</p>}
         <ContractExplorer contracts={contracts} search={search} activeId={activeId} onOpen={open} onRemove={null} onAddChild={parent => addContract(true, parent)}/>
@@ -141,7 +143,7 @@ function App() {
       </aside>
       <main className={`main-content ${view === 'canvas' ? 'canvas-main-content' : ''}`}>
         {notice && <div className="notice"><CircleAlert size={16}/><span>{notice}</span><button className="icon-quiet" onClick={() => setNotice('')}><X size={15}/></button></div>}
-        {view === 'canvas' ? <>
+        {view === 'composition' ? <CompositionDesigner githubToken={githubToken} setGithubToken={setGithubToken} onBack={() => setView('canvas')}/> : view === 'canvas' ? <>
           <div className="page-head"><h1>My Contracts</h1></div>
           <div className="graph-area"><ContractCanvas contracts={cards} onOpen={open} onCreateStandalone={() => addContract(false)} onCreateChild={parent => addContract(true, parent)}/></div>
         </> : active ? <ContractEditor
