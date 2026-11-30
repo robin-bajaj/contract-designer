@@ -37,3 +37,14 @@ export const leadConnectGithubToken=(role,token,fetchImpl=fetch)=>
   call('/api/lead/github/connect',{data:{role,token},fetchImpl})
 export const leadDisconnectGithub=(role,fetchImpl=fetch)=>
   call('/api/lead/github/disconnect',{data:{role},fetchImpl})
+
+/** Read-only database connection management. Secret values are POSTed to the
+ * local backend only; status responses never contain passwords. */
+export const leadDatabaseStatus=(role,fetchImpl=fetch)=>
+  call(`/api/lead/database/status?role=${encodeURIComponent(role)}`,{fetchImpl})
+export const leadDatabaseTest=(details,fetchImpl=fetch)=>
+  call('/api/lead/database/test',{data:details,fetchImpl})
+export const leadDatabaseConnect=(details,fetchImpl=fetch)=>
+  call('/api/lead/database/connect',{data:details,fetchImpl})
+export const leadDatabaseDisconnect=(role,fetchImpl=fetch)=>
+  call('/api/lead/database/disconnect',{data:{role},fetchImpl})
