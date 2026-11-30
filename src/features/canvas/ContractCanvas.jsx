@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Focus, Minus, Plus, Move, Eye, GitBranch } from 'lucide-react'
+import { Focus, Minus, Plus, Move, Eye, GitBranch, LayoutGrid } from 'lucide-react'
 import { canvasContextAction, positionCanvasMenu } from './canvasActions.js'
 import { createLineageLayout, lineageEdgesFromRects, NODE_WIDTH, NODE_HEIGHT } from './lineage.js'
 import { fitCenteredView } from './fitCenteredView.js'
@@ -7,12 +7,7 @@ import { fitCenteredView } from './fitCenteredView.js'
 const MIN_SCALE = 0.4
 const MAX_SCALE = 2
 const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value))
-const STORAGE_KEY = 'contract-designer.canvas-layout.v1'
-
-function readPositions() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {} }
-  catch { return {} }
-}
+// Canvas opens in auto-layout every time; manual positioning is session-only.
 
 /** Interactive lineage canvas; changes to positions never affect exported contract YAML. */
 export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, onCreateChild }) {
@@ -21,7 +16,7 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
   const manuallyPositioned = useRef(false)
   const cardRefs = useRef(new Map())
   const [edgePaths, setEdgePaths] = useState([])
-  const [overrides, setOverrides] = useState(readPositions)
+  const [overrides, setOverrides] = useState({})
   const [contextMenu, setContextMenu] = useState(null)
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 })
   const auto = useMemo(() => createLineageLayout(contracts), [contracts])
@@ -62,14 +57,10 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
     return () => observer.disconnect()
   }, [measureEdges])
 
-  useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides)) } catch { /* optional */ }
-  }, [overrides])
-
-  const centerAt = useCallback((requestedScale = null) => {
+  const centerAt = useCallback((requestedScale = null, layoutPositions = positions) => {
     if (!viewport.current) return
     const { width, height } = viewport.current.getBoundingClientRect()
-    const fitted = fitCenteredView(positions, width, height, NODE_WIDTH, NODE_HEIGHT)
+    const fitted = fitCenteredView(layoutPositions, width, height, NODE_WIDTH, NODE_HEIGHT)
     if (!fitted) return
     // Opening and Center use the scale required to show the whole graph.
     // Explicit zoom controls still allow users to return to 100% or zoom in.
@@ -77,7 +68,7 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
       setView(fitted)
       return
     }
-    const pts = Object.values(positions)
+    const pts = Object.values(layoutPositions)
     const left = Math.min(...pts.map(p => p.x))
     const top = Math.min(...pts.map(p => p.y))
     const right = Math.max(...pts.map(p => p.x + NODE_WIDTH))
@@ -108,6 +99,14 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
     return () => observer.disconnect()
   }, [])
 
+  const realign = () => {
+    interaction.current = null
+    manuallyPositioned.current = false
+    setContextMenu(null)
+    setOverrides({})
+    centerAt(null, auto.positions)
+  }
+
   const zoomAt = (scaleFactor, x, y) => {
     manuallyPositioned.current = true
     setView(v => {
@@ -123,7 +122,6 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
   }
   const start = (event, kind, id = null) => {
     if (event.button !== 0 || !viewport.current) return
-    manuallyPositioned.current = true
     if (kind === 'node') event.stopPropagation()
     setContextMenu(null)
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -139,6 +137,7 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
     const dy = event.clientY - active.y
     if (Math.hypot(dx, dy) > 4) active.moved = true
     if (!active.moved) return
+    manuallyPositioned.current = true
     if (active.kind === 'node') {
       setOverrides(previous => ({ ...previous, [active.id]: {
         x: active.initial.x + dx / view.scale,
@@ -210,7 +209,8 @@ export default function ContractCanvas({ contracts, onOpen, onCreateStandalone, 
       <button type="button" data-tooltip="Zoom out · reduce scale" aria-label="Zoom out" onClick={() => zoomAt(1 / 1.2, (viewport.current?.clientWidth || 800) / 2, (viewport.current?.clientHeight || 550) / 2)}><Minus size={17}/></button>
       <span className="zoom-level" data-tooltip="Current zoom level" tabIndex={0} aria-label={`Canvas zoom ${Math.round(view.scale * 100)} percent`}>{Math.round(view.scale * 100)}%</span>
       <button type="button" data-tooltip="Zoom in · increase scale" aria-label="Zoom in" onClick={() => zoomAt(1.2, (viewport.current?.clientWidth || 800) / 2, (viewport.current?.clientHeight || 550) / 2)}><Plus size={17}/></button>
-      <button type="button" data-tooltip="Fit and center all contracts · preserves card positions" aria-label="Fit and center canvas" onClick={() => { manuallyPositioned.current = false; centerAt() }}><Focus size={16}/></button>
+      <button type="button" data-tooltip="Fit and center current positions" aria-label="Fit and center canvas" onClick={() => { manuallyPositioned.current = false; centerAt() }}><Focus size={16}/></button>
+      <button type="button" data-tooltip="Realign all contracts · restore orderly default layout" aria-label="Realign all contracts" onClick={realign}><LayoutGrid size={16}/></button>
     </div>
     <div className="canvas-viewport" ref={viewport} onPointerDown={e => start(e, 'pan')} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onContextMenu={e => openContext(e, 'pan')} aria-label="Interactive contract lineage canvas" tabIndex={0} onKeyDown={e => openKeyboardContext(e, 'pan')}>
       <div className="canvas-world" style={{ width: bounds.width, height: bounds.height, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
