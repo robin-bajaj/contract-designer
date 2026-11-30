@@ -178,35 +178,54 @@ def validate_dbt(payload: object, *, runner=run_command) -> dict:
             (profiles / "profiles.yml").write_text(PROFILE, encoding="utf-8")
             steps.append({"name": "Apply unsaved staging SQL" if data["stage_only"] else "Apply unsaved SQL and semantic YAML", "status": "passed"})
             env = os.environ.copy()
-            # Resolve custom CDO inheritance only when the authored model opts in.
-            # The dbt deployment receives the compiled, native YAML.
-            if not data["stage_only"]:
-                import yaml
-                model = yaml.safe_load(data["yaml"])["models"][0]
-                meta = (model.get("config") or {}).get("meta") or {}
-                if "uses" in meta or "cdo" in meta or "semantic_inheritance" in meta:
-                    # Local path is only an optional performance hint. If it
-                    # points to an old/moved folder, transparently fetch the
-                    # approved governance registry instead of blocking a team.
-                    configured = os.environ.get("CDO_GOVERNANCE_PATH", "").strip()
-                    local_gov = Path(configured).expanduser().resolve() if configured else None
-                    if local_gov and (local_gov / "contracts").is_dir() and (local_gov / "src").is_dir():
-                        gov = local_gov
-                    else:
-                        runner("Load approved CDO contracts",
-                               ["git", "clone", "--quiet", "--depth", "1", "--branch", "main",
-                                GOVERNANCE_URL, str(gov)], root, timeout=45)
-                    steps.append({"name": "Load approved CDO contracts", "status": "passed"})
-                    env["PYTHONPATH"] = str(gov / "src") + os.pathsep + env.get("PYTHONPATH", "")
-                    runner("CDO registry validation",
-                           [shutil.which("python3") or "python3", "-m", "cdo_governance.semantic.contract_registry",
-                            "--registry", str(gov / "contracts")], project, env=env)
-                    steps.append({"name": "CDO registry validation", "status": "passed"})
-                    runner("CDO inheritance compiler",
-                           [shutil.which("python3") or "python3", "-m", "cdo_governance.semantic.semantic_compiler",
-                            "--registry", str(gov / "contracts"), "--project", str(project),
-                            "--bindings-output", str(profiles / "cdo-resolved-bindings.yml")], project, env=env)
-                    steps.append({"name": "CDO inheritance compiler", "status": "passed"})
+            # Compile *all* inherited semantic models in this complete checkout,
+            # including existing Team A/C models during staging-only validation.
+            # Never modify the connected repository: project is a temp snapshot.
+            import yaml
+            inherited = False
+            for candidate in (project / "models").rglob("*"):
+                if candidate.suffix.lower() not in (".yml", ".yaml") or not candidate.is_file():
+                    continue
+                try:
+                    document = yaml.safe_load(candidate.read_text(encoding="utf-8"))
+                except yaml.YAMLError:
+                    continue  # dbt parse reports invalid YAML with the source path.
+                if not isinstance(document, dict):
+                    continue
+                for model in document.get("models") or []:
+                    if not isinstance(model, dict):
+                        continue
+                    meta = (model.get("config") or {}).get("meta") or {}
+                    if isinstance(meta, dict) and any(
+                        key in meta for key in ("uses", "cdo", "semantic_inheritance")
+                    ):
+                        inherited = True
+                        break
+                if inherited:
+                break
+            if inherited:
+                # Local path is only an optional performance hint. If it
+                # points to an old/moved folder, transparently fetch the
+                # approved governance registry instead of blocking a team.
+                configured = os.environ.get("CDO_GOVERNANCE_PATH", "").strip()
+                local_gov = Path(configured).expanduser().resolve() if configured else None
+                if local_gov and (local_gov / "contracts").is_dir() and (local_gov / "src").is_dir():
+                    gov = local_gov
+                else:
+                    runner("Load approved CDO contracts",
+                           ["git", "clone", "--quiet", "--depth", "1", "--branch", "main",
+                            GOVERNANCE_URL, str(gov)], root, timeout=45)
+                steps.append({"name": "Load approved CDO contracts", "status": "passed"})
+                env["PYTHONPATH"] = str(gov / "src") + os.pathsep + env.get("PYTHONPATH", "")
+                runner("CDO registry validation",
+                       [shutil.which("python3") or "python3", "-m", "cdo_governance.semantic.contract_registry",
+                        "--registry", str(gov / "contracts")], project, env=env)
+                steps.append({"name": "CDO registry validation", "status": "passed"})
+                runner("CDO inheritance compiler",
+                       [shutil.which("python3") or "python3", "-m", "cdo_governance.semantic.semantic_compiler",
+                        "--registry", str(gov / "contracts"), "--project", str(project),
+                        "--bindings-output", str(profiles / "cdo-resolved-bindings.yml")], project, env=env)
+                steps.append({"name": "CDO inheritance compiler", "status": "passed"})
             # Match the actual profile specified in dbt_project.yml.
             import yaml
             project_settings = yaml.safe_load((project / "dbt_project.yml").read_text(encoding="utf-8")) or {}
