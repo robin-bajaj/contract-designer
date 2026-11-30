@@ -82,8 +82,48 @@ def profile(project: Path, role: str, sha: str, env: dict) -> Path:
     return folder
 
 
+def changed_model_selectors(project: Path, changed_files: list[str] | None) -> list[str]:
+    """Resolve changed dbt models before CDO compilation rewrites authored YAML.
+
+    None means there is no trusted change list: build the entire project instead.
+    An empty selection (e.g. deleted files) also triggers a full build.
+    """
+    if changed_files is None:
+        return []
+    names: set[str] = set()
+    for filename in changed_files:
+        if not isinstance(filename, str):
+            raise StepFailure("Changed model discovery", "Invalid GitHub file path")
+        parts = Path(filename).parts
+        if not parts or parts[0] != "models" or ".." in parts or filename.startswith("/"):
+            continue  # Non-model files cannot select arbitrary project paths.
+        path = project / filename
+        if not path.is_file():
+            continue  # Removed models: dbt parse will catch broken refs.
+        if path.suffix == ".sql":
+            names.add(path.stem)
+        elif path.suffix in (".yml", ".yaml"):
+            try:
+                doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            except yaml.YAMLError as exc:
+                raise StepFailure("Changed model discovery", f"Invalid YAML in {filename}: {exc}") from exc
+            if not isinstance(doc, dict):
+                raise StepFailure("Changed model discovery", f"Invalid model YAML: {filename}")
+            models = doc.get("models") or []
+            if not isinstance(models, list):
+                raise StepFailure("Changed model discovery", f"models must be a list: {filename}")
+            for model in models:
+                if isinstance(model, dict) and model.get("name"):
+                    names.add(model["name"])
+    if any(not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name)
+           for name in names):
+        raise StepFailure("Changed model discovery", "Invalid model identifier in PR changes")
+    return ["+" + name + "+" for name in sorted(names)]
+
+
 def validate_pr(role: str, repository: str, sha: str, *, runner=run_command,
-                snapshot=project_snapshot.snapshot, credentials=ci_environment) -> dict:
+                snapshot=project_snapshot.snapshot, credentials=ci_environment,
+                changed_files: list[str] | None = None) -> dict:
     """Fail closed. Parse + warehouse-backed dbt build are both mandatory."""
     steps = []
     if not team_ids.is_team(role) or not SHA.fullmatch(sha):
@@ -99,6 +139,8 @@ def validate_pr(role: str, repository: str, sha: str, *, runner=run_command,
             if info["revision"] != sha:
                 raise StepFailure("Checkout PR", "Validated checkout differs from PR SHA")
             steps.append({"name": "Checkout exact PR commit", "status": "passed"})
+            selectors = changed_model_selectors(project, changed_files)
+            steps.append({"name": "Discover changed dbt models", "status": "passed"})
             env = {**os.environ, **credentials(role)}
             # All teams use the same approved compiler. Source Git files stay authored.
             local = os.environ.get("CDO_GOVERNANCE_PATH", "").strip()
@@ -136,12 +178,18 @@ def validate_pr(role: str, repository: str, sha: str, *, runner=run_command,
             if not (project / "target" / "manifest.json").is_file():
                 raise StepFailure("dbt parse", "dbt did not produce manifest.json")
             steps.append({"name": "dbt parse", "status": "passed"})
-            output = runner("dbt build",
-                            [dbt, "build", "--profiles-dir", str(profiles), "--full-refresh"],
+            build_command = [dbt, "build", "--profiles-dir", str(profiles),
+                             "--full-refresh"]
+            if selectors:
+                build_command += ["--select", *selectors]
+            # dbt's +model+ graph syntax includes upstream seeds/models, changed
+            # models and downstream children/tests, rather than a fixed team list.
+            output = runner("dbt build", build_command,
                             project, env=env, timeout=900)
             steps.append({"name": "dbt build", "status": "passed"})
             return {"ok": True, "repository": repository, "sha": sha, "steps": steps,
                     "summary": "CDO compilation, dbt parse and database-backed dbt build passed.",
+                    "selectors": selectors or ["entire project"],
                     "log": output[-MAX_LOG:]}
         except (StepFailure, team_portal.PortalError, OSError, ValueError) as exc:
             name = exc.step if isinstance(exc, StepFailure) else "Project validation"
