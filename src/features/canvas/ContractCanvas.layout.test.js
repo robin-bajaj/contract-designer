@@ -16,11 +16,12 @@ test('canvas fits graph and one center control does not move cards',()=>{
   assert.match(canvas,/aria-label="Fit and center canvas"/)
 })
 
-test('toolbar retains only minus, plus and one center control',()=>{
+test('toolbar has zoom, fit and realign controls',()=>{
   assert.match(canvas,/<Minus size=\{17\}/)
   assert.match(canvas,/<Plus size=\{17\}/)
   assert.match(canvas,/<Focus size=\{16\}/)
-  assert.doesNotMatch(canvas,/Maximize2|RotateCcw|LayoutGrid/)
+  assert.match(canvas,/<LayoutGrid size=\{16\}/)
+  assert.doesNotMatch(canvas,/Maximize2|RotateCcw/)
 })
 
 test('one concise instruction appears only in canvas toolbar',()=>{
@@ -33,7 +34,7 @@ test('toolbar help appears immediately on hover and focus',()=>{
   for(const hint of [
     'Zoom out · reduce scale',
     'Zoom in · increase scale',
-    'Fit and center all contracts · preserves card positions',
+    'Fit and center current positions',
     'Current zoom level',
   ]) assert.ok(canvas.includes(`data-tooltip="${hint}"`), `Missing tooltip: ${hint}`)
   assert.match(css,/\.canvas-toolbar \[data-tooltip\]:hover::after/)
