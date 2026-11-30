@@ -58,9 +58,7 @@ export function importTeamModelYaml(text, role, registry, sourceModels, currentD
   }
   // Staging SQL is a separate .sql file, never embedded in properties YAML.
   // Preserve its current text and whether it came from GitHub.
-  if (draft.sourceMode==='existing' && !sourceModels.includes(draft.sourceModel)) {
-    draft.sourceMode='new'
-  }
+  draft.sourceMode=sourceModels.includes(draft.sourceModel) ? 'existing' : 'new'
   const meta=model.config.meta
   if (meta != null) {
     if (!plain(meta) || !plain(meta.uses) || !plain(meta.include))
@@ -104,9 +102,11 @@ export function importTeamModelYaml(text, role, registry, sourceModels, currentD
     name:metric?.name||'',agg:metric?.agg||'sum',
     expr:metric?.expr||'',description:metric?.description||'',
   }))
-  const issues=validateTeamDraft(draft,role,registry,sourceModels)
+  // SQL lives outside properties YAML. Its absence must not block form import.
+  const comparisonDraft={...draft,sourceSql:draft.sourceSql || 'select 1 as placeholder'}
+  const issues=validateTeamDraft(comparisonDraft,role,registry,sourceModels)
   if (issues.length) fail(`YAML cannot populate the form: ${issues.join(' ')}`)
-  const regenerated=buildTeamModelDocument(draft,role,registry,sourceModels)
+  const regenerated=buildTeamModelDocument(comparisonDraft,role,registry,sourceModels)
   if (JSON.stringify(clean(doc))!==JSON.stringify(clean(regenerated)))
     fail('YAML contains fields or settings the form cannot represent. No fields were changed. Remove unsupported keys or use the form-supported YAML format.')
   return draft
