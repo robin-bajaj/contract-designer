@@ -405,3 +405,7 @@
 .editor-split-layout .metric-table td{min-width:0}
 .editor-split-layout .metric-table td input,
 .editor-split-layout .metric-table td select{min-width:0;width:100%}
+
+/* Child contract YAML paths use the same secondary-label styling as details. */
+.editor-split-layout .contract-yaml-key{display:inline-block;margin-left:8px;font-size:11px;font-weight:500;color:#70867a;vertical-align:baseline}
+.editor-split-layout .form-grid label>small{font-size:11px;font-weight:500;color:#70867a;overflow-wrap:anywhere}
