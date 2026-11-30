@@ -145,6 +145,30 @@ def handle_verified_event(event_name: str, payload: dict, *, dispatch) -> bool:
     return True
 
 
+def pull_request_changed_files(token: str, event: dict) -> list[str]:
+    """Read every changed PR path using the installed GitHub App token.
+
+    Any API failure fails the central check rather than risk validating only
+    part of a PR. GitHub caps the pull-request files API at 3000 files.
+    """
+    paths = []
+    for page in range(1, 31):
+        response = github_request(
+            f"/repos/{event['repository']}/pulls/{event['pr']}/files?per_page=100&page={page}",
+            token,
+        )
+        if not isinstance(response, list):
+            raise AppError("GitHub returned an invalid changed-file response")
+        for file in response:
+            path = file.get("filename") if isinstance(file, dict) else None
+            if not isinstance(path, str):
+                raise AppError("GitHub returned an invalid changed-file path")
+            paths.append(path)
+        if len(response) < 100:
+            return paths
+    raise AppError("PR contains too many files for the central validator")
+
+
 def execute_event(event: dict) -> dict:
     """Called by an isolated worker process, never directly by a webhook handler."""
     token = installation_token(event["installation"])
@@ -157,7 +181,11 @@ def execute_event(event: dict) -> dict:
         return {"ok": False, "error": "PR commit or team branch changed; enqueue latest commit"}
     check_id = check_run(token, event, "in_progress")
     try:
-        result = central_ci.validate_pr(event["role"], event["repository"], event["sha"])
+        changed = pull_request_changed_files(token, event)
+        result = central_ci.validate_pr(
+            event["role"], event["repository"], event["sha"],
+            changed_files=changed,
+        )
     except Exception:
         result = {"ok": False, "error": "Central validation worker raised an error"}
     check_run(token, event, "completed", result=result, check_id=check_id)

@@ -24,6 +24,33 @@ class CentralValidationTests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
+    def test_changed_model_selector_uses_sql_and_semantic_yaml(self):
+        with tempfile.TemporaryDirectory() as root:
+            project = Path(root)
+            sql = project / "models/staging/team_risk/stg_risk_demo.sql"
+            sql.parent.mkdir(parents=True)
+            sql.write_text("select 1 as id")
+            model_yml = project / "models/semantic_models/team_risk/risk.yml"
+            model_yml.parent.mkdir(parents=True)
+            model_yml.write_text("version: 2\nmodels:\n  - name: stg_risk_demo\n")
+            found = central_ci.changed_model_selectors(project, [
+                "models/staging/team_risk/stg_risk_demo.sql",
+                "models/semantic_models/team_risk/risk.yml",
+            ])
+            self.assertEqual(found, ["+stg_risk_demo+"])
+
+    def test_deleted_model_falls_back_to_entire_project(self):
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(central_ci.changed_model_selectors(
+                Path(root), ["models/staging/team_a/removed.sql"]), [])
+
+    def test_github_changed_files_are_paged(self):
+        with patch("server.github_app_ci.github_request",
+                   return_value=[{"filename":"models/staging/team_a/new.sql"}]) as request:
+            paths = github_app_ci.pull_request_changed_files("token", EVENT)
+        self.assertEqual(paths, ["models/staging/team_a/new.sql"])
+        self.assertIn("/pulls/42/files", request.call_args.args[0])
+
     def test_missing_warehouse_credentials_fail_closed(self):
         with self.assertRaisesRegex(StepFailure, "Missing platform-managed"):
             central_ci.ci_environment("team-risk", {})
@@ -53,6 +80,34 @@ class CentralValidationTests(unittest.TestCase):
         self.assertTrue(result["ok"], result)
         self.assertEqual(calls[-2:], ["dbt parse", "dbt build"])
         self.assertIn("Validate contract registry", calls)
+        # When change paths are supplied, CI selects the actual graph, not
+        # only hardcoded Team A/C staging nodes.
+
+    def test_changed_team_model_is_in_build_command(self):
+        commands = []
+        def snapshot(role, project, *, commit_sha):
+            (project / "models/staging/team_risk").mkdir(parents=True)
+            (project / "models/staging/team_risk/stg_risk_demo.sql").write_text("select 1 as id")
+            (project / "dbt_project.yml").write_text("name: test\n")
+            return {"revision": commit_sha}
+        def runner(step, argv, cwd, env=None, timeout=90):
+            commands.append((step,argv))
+            if step == "dbt parse":
+                (Path(cwd) / "target").mkdir()
+                (Path(cwd) / "target/manifest.json").write_text("{}")
+            return "ok"
+        env = {key: "dummy" for key in ("DBT_PG_HOST", "DBT_PG_USER", "DBT_PG_PASSWORD", "DBT_PG_DBNAME")}
+        with patch("server.central_ci.project_connections.connection_for", return_value=CONNECTION), \
+             patch("server.central_ci.shutil.which", return_value="/usr/local/bin/dbt"):
+            result = central_ci.validate_pr(
+                "team-risk", "example/models", SHA,
+                runner=runner, snapshot=snapshot, credentials=lambda role: env,
+                changed_files=["models/staging/team_risk/stg_risk_demo.sql"],
+            )
+        self.assertTrue(result["ok"], result)
+        build = next(args for name,args in commands if name=="dbt build")
+        self.assertIn("+stg_risk_demo+", build)
+        self.assertEqual(result["selectors"], ["+stg_risk_demo+"])
 
     def test_failed_dbt_build_is_not_passed(self):
         def snapshot(role, project, *, commit_sha):
