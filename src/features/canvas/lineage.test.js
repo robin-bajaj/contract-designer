@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   createLineageLayout, lineageEdges, lineageEdgesFromRects,
-  boundArrowBetween, NODE_HEIGHT,
+  boundArrowBetween, branchConnectors, NODE_HEIGHT,
 } from './lineage.js'
 
 const sample = [
@@ -176,4 +176,45 @@ test('default layout aligns each contract version with its own children in non-o
     }
   }
   assert.deepEqual(createLineageLayout([...graph].reverse()).positions, positions)
+})
+
+test('sibling contracts share a tidy centered horizontal branch below their parent', () => {
+  const parent = rect(450, 100)
+  const children = [{id: 'left', rect: rect(270, 450)}, {id: 'right', rect: rect(650, 450)}]
+  const routes = branchConnectors('parent', parent, children)
+  assert.equal(routes.length, 3)
+  const [stem, left, right] = routes
+  assert.equal(stem.marker, false)
+  assert.match(stem.path, /^M 551 253 V [\d.]+ M 371 [\d.]+ H 751$/)
+  assert.equal(left.marker, true)
+  assert.equal(right.marker, true)
+  const bus = Number(left.path.match(/^M 371 ([\d.]+)/)[1])
+  assert.equal(right.path, `M 751 ${bus} V 443`)
+  assert.ok(bus > 253 && bus < 443)
+})
+
+test('sibling branch uses rendered screen coordinates and remains attached after dragging', () => {
+  const graph = [
+    {id: 'root', name: 'cdo.all', version: 1},
+    {id: 'left', name: 'cdo.counterparty', version: 1, uses: {name: 'cdo.all', version: 1}},
+    {id: 'right', name: 'cdo.position', version: 1, uses: {name: 'cdo.all', version: 1}},
+  ]
+  const boxes = {root: rect(550, 200), left: rect(300, 590), right: rect(720, 590)}
+  const viewport = {left: 100, top: 80}
+  const routes = lineageEdgesFromRects(graph, boxes, viewport)
+  assert.equal(routes.length, 3)
+  assert.equal(routes.filter(r => r.marker === false).length, 1)
+  assert.ok(routes.every(r => r.path.startsWith('M ')))
+  assert.equal(routes.find(r => r.to === 'left').path.split(' ')[1], '301')
+  boxes.left = rect(300, 250) // manually move one child alongside parent
+  const moved = lineageEdgesFromRects(graph, boxes, viewport)
+  assert.equal(moved.length, 2)
+  assert.equal(moved.filter(r => r.marker === false).length, 0)
+  assert.ok(moved.every(r => r.fromSide))
+})
+
+test('invalid and overlapping sibling arrangements fall back to individual arrows', () => {
+  assert.equal(branchConnectors('p', rect(100, 100), [
+    {id:'a',rect:rect(100, 290)}, {id:'b',rect:rect(500, 290)},
+  ]), null)
 })
