@@ -38,7 +38,7 @@ export function chooseContract(draft, contractKey, registry) {
   if (inherited.error) throw Error(inherited.error)
   return {
     ...draft, contract: contractKey,
-    attributes: inherited.attributes.map(a => ({ name: a.name, selected: false, alias: '', semanticType: 'none', entityType: 'primary', granularity: 'day' })),
+    attributes: inherited.attributes.map(a => ({ name: a.name, selected: false, alias: '', semanticType: 'none', entityName:'', granularity: 'day' })),
     inheritedMetrics: inherited.metrics.map(m => ({ name: m.name, selected: false, alias: '' })),
     aggTimeDimension: '',
   }
@@ -62,6 +62,7 @@ export function validateTeamDraft(draft, role, registry, availableSourceModels) 
     if (!SQL_IDENTIFIER.test(column.name || '')) errors.push(`Invalid team column name: ${column.name}`)
     if (!DATA_TYPES.includes(column.data_type)) errors.push(`Unsupported SQL type for ${column.name}`)
     if (!['none','primary','foreign','time','categorical'].includes(column.semanticType || 'none')) errors.push(`Invalid column semantic annotation for ${column.name}`)
+    if (column.entityName && !SQL_IDENTIFIER.test(column.entityName)) errors.push(`Invalid entity name for ${column.name}`)
   }
   const selectedAttrs = (draft.attributes || []).filter(x => x.selected)
   const selectedMetrics = (draft.inheritedMetrics || []).filter(x => x.selected)
@@ -80,6 +81,7 @@ export function validateTeamDraft(draft, role, registry, availableSourceModels) 
   if (new Set(names).size !== names.length) errors.push('Team and inherited metric names must be unique.')
   for (const a of selectedAttrs) {
     if (a.alias && !SQL_IDENTIFIER.test(a.alias)) errors.push(`Invalid alias for ${a.name}`)
+    if (a.entityName && !SQL_IDENTIFIER.test(a.entityName)) errors.push(`Invalid entity name for ${a.name}`)
     if (a.alias && !['primary','foreign','time','categorical'].includes(a.semanticType)) errors.push(`Alias for ${a.name} requires an entity or dimension annotation`)
     if (!['none','primary','foreign','time','categorical'].includes(a.semanticType)) errors.push(`Invalid semantic type for ${a.name}`)
     if (a.semanticType === 'time' && !['day','week','month','quarter','year'].includes(a.granularity)) errors.push(`Invalid time granularity for ${a.name}`)
@@ -130,7 +132,7 @@ export function buildTeamModelDocument(draft, role, registry, availableSourceMod
         attributes:selectedAttrs.map(a=>{
           const o={name:a.name}
           if (a.alias) o.alias=a.alias
-          if (a.semanticType==='primary'||a.semanticType==='foreign') o.entity={type:a.semanticType}
+          if (a.semanticType==='primary'||a.semanticType==='foreign') o.entity={type:a.semanticType,...(a.entityName?{name:a.entityName}:{})}
           if (a.semanticType==='time') {o.dimension={type:'time'};o.granularity=a.granularity}
           if (a.semanticType==='categorical') o.dimension={type:'categorical'}
           return o
@@ -142,7 +144,7 @@ export function buildTeamModelDocument(draft, role, registry, availableSourceMod
   if (draft.aggTimeDimension) model.agg_time_dimension=draft.aggTimeDimension
   model.columns=draft.columns.map(c=>{
     const out={name:c.name,data_type:c.data_type,...(c.description?{description:c.description}:{})}
-    if(c.semanticType==='primary'||c.semanticType==='foreign') out.entity={type:c.semanticType}
+    if(c.semanticType==='primary'||c.semanticType==='foreign') out.entity={type:c.semanticType,...(c.entityName?{name:c.entityName}:{})}
     if(c.semanticType==='time') {out.dimension={type:'time'};out.granularity='day'}
     if(c.semanticType==='categorical') out.dimension={type:'categorical'}
     return out
