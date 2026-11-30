@@ -19,7 +19,7 @@ const download = (name, text, mime = 'text/yaml') => {
 /** Editor-only drafts; this component never modifies the approved registry. */
 export default function ContractEditor({
   active, contracts, selectedYaml, validation, setValidation, setNotice,
-  showYaml, setShowYaml, yamlRef, onBack, update, updateField, updateItem, onReplaceContract,
+  showYaml, setShowYaml, yamlRef, onBack, update, updateField, updateItem, onReplaceContract, onYamlIssueChange,
   githubToken, setGithubToken, publishing, publish, publishedPR,
 }) {
   const currentIssues = validateContract(active, contracts)
@@ -36,6 +36,7 @@ export default function ContractEditor({
     if (selectedYaml !== lastYamlCommit.current) {
       setYamlText(selectedYaml)
       setYamlIssue('')
+      onYamlIssueChange('')
     }
     lastYamlCommit.current = ''
   }, [selectedYaml, active.id])
@@ -48,11 +49,12 @@ export default function ContractEditor({
       lastYamlCommit.current = yaml.dump(toContractDocument(candidate), { noRefs: true, lineWidth: 100, sortKeys: false })
       onReplaceContract(candidate)
       setYamlIssue('')
-    } catch (error) { setYamlIssue(error.message) }
+      onYamlIssueChange('')
+    } catch (error) { setYamlIssue(error.message); onYamlIssueChange(error.message) }
   }
 
   return <>
-          <div className="editor-actions"><button className="outline" onClick={onBack}><ArrowLeft size={16}/> Back to Contracts</button><div className="head-actions"><button className="outline" onClick={() => {setShowYaml(true); window.requestAnimationFrame(() => { const preview = yamlRef.current; if (preview && window.getComputedStyle(preview.parentElement).display !== 'grid') preview.scrollIntoView({behavior:'smooth',block:'start'}) })}}><Code2 size={16}/>View YAML</button><button className="primary" onClick={() => { const errors = validateContract(active, contracts);setValidation(errors);setNotice(errors.length ? 'Please resolve validation issues before exporting.' : 'Local structural checks passed. CI remains the authoritative contract validator.') }}><CheckCircle2 size={16}/> Validate</button><button className="primary" onClick={() => { if(currentIssues.length) {setValidation(currentIssues);setNotice('Resolve validation issues before exporting.');return} download(contractFilename(active), selectedYaml); setNotice('YAML exported. Submit it through a GitHub PR for authoritative validation.')}}><Download size={16}/> Export YAML</button></div></div>
+          <div className="editor-actions"><button className="outline" onClick={onBack}><ArrowLeft size={16}/> Back to Contracts</button><div className="head-actions"><button className="outline" onClick={() => {setShowYaml(true); window.requestAnimationFrame(() => { const preview = yamlRef.current; if (preview && window.getComputedStyle(preview.parentElement).display !== 'grid') preview.scrollIntoView({behavior:'smooth',block:'start'}) })}}><Code2 size={16}/>View YAML</button><button className="primary" onClick={() => { const errors = yamlIssue ? [yamlIssue] : validateContract(active, contracts);setValidation(errors);setNotice(errors.length ? 'Please resolve validation issues before exporting.' : 'Local structural checks passed. CI remains the authoritative contract validator.') }}><CheckCircle2 size={16}/> Validate</button><button className="primary" onClick={() => { if(yamlIssue || currentIssues.length) {setValidation(yamlIssue ? [yamlIssue] : currentIssues);setNotice('Resolve YAML or validation issues before exporting.');return} download(contractFilename(active), selectedYaml); setNotice('YAML exported. Submit it through a GitHub PR for authoritative validation.')}}><Download size={16}/> Export YAML</button></div></div>
           <PublishPanel contract={active} token={githubToken} onTokenChange={setGithubToken} onPublish={publish}
             isPublishing={publishing} pullRequest={publishedPR}/>
           <div className={`editor-split-layout ${showYaml ? 'has-yaml' : ''}`}>
