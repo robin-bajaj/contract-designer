@@ -7,7 +7,7 @@ const read=path=>readFileSync(fileURLToPath(new URL(path,import.meta.url)),'utf8
 const admin=read('./ProjectConnectionsAdmin.jsx')
 const workspace=read('../team/TeamWorkspace.jsx')
 const frame=read('../team/TeamWorkspaceFrame.jsx')
-const backend=read('../../../server/fast_validate.py')
+const backend=read('../../../../backend/portal_api/fast_validate.py')
 
 test('Team A/C members configure dbt inside workspace without a lead code',()=>{
   assert.match(workspace,/setConnecting\(true\)/)
@@ -39,7 +39,7 @@ test('team workspace opens discovered Git files in read-only project explorer',(
 
 test('GitHub fine-grained token is submitted to backend and cleared after success',()=>{
   const api=read('../../services/portal/projectConnectionApi.js')
-  const backend=read('../../../server/project_connections.py')
+  const backend=read('../../../../backend/portal_api/project_connections.py')
   assert.match(admin,/GitHub fine-grained personal access token/)
   assert.match(admin,/setGithubToken\(''\)/)
   assert.match(api,/leadConnectGithubToken/)
@@ -51,7 +51,7 @@ test('GitHub fine-grained token is submitted to backend and cleared after succes
 test('team connection manager has distinct dbt, GitHub and PostgreSQL tabs', () => {
   const panel = read('./DatabaseConnectionPanel.jsx')
   const api = read('../../services/portal/projectConnectionApi.js')
-  const backend = read('../../../server/fast_validate.py')
+  const backend = read('../../../../backend/portal_api/fast_validate.py')
   assert.match(admin, /aria-label="Connection types"/)
   assert.match(admin, /activeSection === 'database'/)
   assert.match(admin, /DatabaseConnectionPanel role=\{role\}/)
