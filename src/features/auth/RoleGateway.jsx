@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import ContractDesigner from '../../App.jsx'
 import LoginPage from './LoginPage.jsx'
-import TeamWorkspace from './TeamWorkspace.jsx'
+import TeamWorkspace from '../team/TeamWorkspace.jsx'
 import WorkspaceHeader from '../layout/WorkspaceHeader.jsx'
 import { canAccessDesigner, ROLE_OPTIONS } from './roles.js'
 import './auth.css'
