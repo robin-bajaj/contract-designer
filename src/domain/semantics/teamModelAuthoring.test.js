@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createEmptyTeamModel, chooseContract, validateTeamDraft, buildTeamModelDocument, teamModelPath, teamSourcePath, toTeamModelYaml } from './teamModelAuthoring.js'
-import { initialContracts } from '../contracts/contractFixtures.test-data.js'
+import { initialContracts } from '../contracts/contractTestFixtures.js'
 
 const sourceModels=['stg_team_a_positions']
 
