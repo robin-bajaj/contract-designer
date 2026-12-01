@@ -100,3 +100,12 @@ class PortalTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+class DefaultPortalDataPathTests(unittest.TestCase):
+    def test_default_path_preserves_original_repo_root_data_across_language_split(self):
+        from pathlib import Path
+        from portal_api import team_portal
+        with patch.dict("os.environ", {"PORTAL_DB_PATH": ""}):
+            expected = Path(team_portal.__file__).resolve().parents[2] / ".portal" / "models.sqlite3"
+            self.assertEqual(team_portal.database_path(), expected)
