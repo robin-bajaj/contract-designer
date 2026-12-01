@@ -30,7 +30,7 @@ test('existing source model sends no unsaved SQL',async()=>{
 })
 
 test('backend offline response gives actionable setup instructions',async()=>{
-  await assert.rejects(fastValidateTeamModel(payload,async()=>{throw Error('offline')}),/npm run dev:api/)
+  await assert.rejects(fastValidateTeamModel(payload,async()=>{throw Error('offline')}),/portal_api\.fast_validate/)
 })
 
 test('validation failures surface response details instead of discarding them',async()=>{
