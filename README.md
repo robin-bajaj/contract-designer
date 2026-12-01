@@ -13,7 +13,7 @@ and [Production readiness](docs/production-readiness.md).
 This is a single repository containing **two independently managed language
 projects**, with shared review and architecture documentation.
 
-\`\`\`text
+```text
 contract-designer/
 ├── frontend/                   # JavaScript / React / Vite
 │   ├── src/
@@ -42,11 +42,11 @@ contract-designer/
 ├── .github/workflows/          # Frontend and backend CI
 ├── SECURITY.md
 └── CONTRIBUTING.md
-\`\`\`
+```
 
-React components use \`PascalCase.jsx\`; JavaScript modules use
-\`camelCase.js\`; Python modules use \`snake_case.py\`; Python tests are kept
-under \`backend/tests/\`. Existing YAML contract and dbt public names have
+React components use `PascalCase.jsx`; JavaScript modules use
+`camelCase.js`; Python modules use `snake_case.py`; Python tests are kept
+under `backend/tests/`. Existing YAML contract and dbt public names have
 **not** been changed.
 
 ## Prerequisites
@@ -63,22 +63,22 @@ mirrors and source-control integrations; do not bypass transfer controls.
 
 Run the **Python API** from its own folder:
 
-\`\`\`sh
+```sh
 cd backend
 python3 -m pip install -r requirements.txt
 python3 -m portal_api.fast_validate
-\`\`\`
+```
 
 In a second terminal, run the **React frontend**:
 
-\`\`\`sh
+```sh
 cd frontend
 npm ci
 npm run dev
-\`\`\`
+```
 
-Visit \`http://127.0.0.1:5173\`. Vite forwards \`/api\` requests to the Python
-service listening on \`127.0.0.1:8765\`. Keep both bound to loopback for the POC.
+Visit `http://127.0.0.1:5173`. Vite forwards `/api` requests to the Python
+service listening on `127.0.0.1:8765`. Keep both bound to loopback for the POC.
 
 For more detail, see [Frontend development](frontend/README.md) and
 [Backend development](backend/README.md).
@@ -87,19 +87,19 @@ For more detail, see [Frontend development](frontend/README.md) and
 
 From the **repository root**:
 
-\`\`\`sh
+```sh
 node scripts/check-structure.mjs
 npm test --prefix frontend
 npm run build --prefix frontend
 npm audit --prefix frontend --omit=dev --audit-level=high
-\`\`\`
+```
 
 For backend tests:
 
-\`\`\`sh
+```sh
 cd backend
 python3 -m unittest discover -s tests -p 'test_*.py'
-\`\`\`
+```
 
 The GitHub Actions pipeline runs both language suites, structure checks and
 the frontend production build. A passing test/build does not certify browser
@@ -109,12 +109,13 @@ E2E behavior, production authentication, or warehouse execution.
 
 | Repository | Responsibility |
 | --- | --- |
-| \`contract-designer\` | This portal: React frontend and Python local API |
-| \`cdo-semantic-governance\` | Versioned CDO contracts, compositions, compiler and governance CI |
-| \`federated-semantic-poc\` | Team-owned dbt SQL/YAML, generated enterprise models and release pipeline |
+| `contract-designer` | This portal: React frontend and Python local API |
+| `cdo-semantic-governance` | Versioned CDO contracts, compositions, compiler and governance CI |
+| `federated-semantic-poc` | Team-owned dbt SQL/YAML, generated enterprise models and release pipeline |
 
 The frontend is not the authority for approved contract versions. Merged
-governance repository YAML is authoritative. Some portal operations still
+governance repository YAML is authoritative. Existing local draft and encrypted integration data remain under the repository-root
+`.portal/` directory after this folder split. Some portal operations still
 use prototype GitHub APIs and local validation; they should not be confused
 with production deployment.
 
