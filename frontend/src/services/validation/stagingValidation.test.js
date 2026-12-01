@@ -22,7 +22,7 @@ test('busy responses are not treated as invalid SQL',async()=>{
 })
 
 test('network failure identifies backend availability rather than SQL failure',async()=>{
-  await assert.rejects(validateStagingDraft({role:'team-a',sourceModel:'a',sourceSql:'select 1'},async()=>{throw Error('network')}),/npm run dev:api/)
+  await assert.rejects(validateStagingDraft({role:'team-a',sourceModel:'a',sourceSql:'select 1'},async()=>{throw Error('network')}),/portal_api\.fast_validate/)
 })
 
 test('request abort is propagated for stale edits',async()=>{
