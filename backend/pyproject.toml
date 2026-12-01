@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=69,<81"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "semantic-governance-portal-api"
+version = "0.1.0"
+description = "Local development API for the federated semantic governance portal"
+requires-python = ">=3.12"
+dynamic = ["dependencies"]
+
+[tool.setuptools]
+packages = ["portal_api"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
