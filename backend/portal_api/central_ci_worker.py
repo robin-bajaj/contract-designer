@@ -1,7 +1,7 @@
 """Run queued PR validation jobs in a separately deployed isolated worker.
 
-Usage: python -m server.central_ci_worker --once
-       python -m server.central_ci_worker --loop
+Usage: python -m portal_api.central_ci_worker --once
+       python -m portal_api.central_ci_worker --loop
 
 Run this worker inside an isolated ephemeral container/VM, not on the
 public-facing portal API server. Worker needs dbt, CDO compiler and scoped
