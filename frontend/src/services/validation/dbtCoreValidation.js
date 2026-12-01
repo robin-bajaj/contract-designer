@@ -15,11 +15,11 @@ export async function fastValidateTeamModel({
       body: JSON.stringify(payload),
     })
   } catch (error) {
-    throw Error('Cannot reach the local dbt Core validation backend. Start it with npm run dev:api.')
+    throw Error('Cannot reach the local dbt Core validation backend. Start it with cd backend && python3 -m portal_api.fast_validate.')
   }
   const result = await response.json().catch(() => null)
   if (!result || typeof result.ok !== 'boolean') {
-    throw Error('Invalid dbt Core backend response. Confirm npm run dev:api is running.')
+    throw Error('Invalid dbt Core backend response. Confirm cd backend && python3 -m portal_api.fast_validate is running.')
   }
   return result
 }
