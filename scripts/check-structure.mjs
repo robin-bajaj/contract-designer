@@ -29,6 +29,9 @@ function walk(directory) {
 walk(root)
 
 const paths = new Set(files)
+const required = ['frontend/index.html', 'frontend/package.json', 'frontend/package-lock.json', 'frontend/src/main.jsx', 'backend/portal_api/__init__.py', 'backend/portal_api/fast_validate.py', 'backend/requirements.txt']
+for (const filename of required) if (!paths.has(filename)) errors.push('Required project file missing: ' + filename)
+for (const filename of ['package.json','src/main.jsx','server/fast_validate.py']) if (paths.has(filename)) errors.push('Legacy root location must not exist: ' + filename)
 const byCase = new Map()
 for (const filename of files) {
   const key = filename.toLowerCase()
@@ -41,14 +44,14 @@ for (const filename of files) {
 for (const filename of files) {
   const basename = path.posix.basename(filename)
   const segments = filename.split('/')
-  if (filename.startsWith('src/')) {
-    const directories = segments.slice(1, -1)
+  if (filename.startsWith('frontend/src/')) {
+    const directories = segments.slice(2, -1)
     for (const directory of directories) {
       if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(directory)) {
         errors.push(filename + ': directory must use lower-case kebab-case (' + directory + ')')
       }
     }
-    if (basename.endsWith('.jsx') && filename !== 'src/main.jsx' &&
+    if (basename.endsWith('.jsx') && filename !== 'frontend/src/main.jsx' &&
         !/^[A-Z][A-Za-z0-9]*\.jsx$/.test(basename)) {
       errors.push(filename + ': React component filenames must use PascalCase.jsx')
     }
@@ -63,7 +66,7 @@ for (const filename of files) {
     const misplacedTeamFeature = /^src\/features\/auth\/(?:Team|ProjectConnections|DatabaseConnection|LiveStaging|ProjectFileTree)/.test(filename)
     if (misplacedTeamFeature) errors.push(filename + ': team/connections code does not belong in auth/')
   }
-  if (filename.startsWith('server/') && basename.endsWith('.py') &&
+  if ((filename.startsWith('backend/portal_api/') || filename.startsWith('backend/tests/')) && basename.endsWith('.py') &&
       basename !== '__init__.py' && !/^[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.py$/.test(basename)) {
     errors.push(filename + ': Python modules must use snake_case.py')
   }
@@ -72,7 +75,7 @@ for (const filename of files) {
     errors.push(filename + ': documentation filenames must use kebab-case.md')
   }
 
-  if (!filename.startsWith('src/') || !/\.(?:jsx?|css)$/.test(filename)) continue
+  if (!filename.startsWith('frontend/src/') || !/\.(?:jsx?|css)$/.test(filename)) continue
   const source = fs.readFileSync(path.join(root, filename), 'utf8')
   const imports = [
     ...source.matchAll(/\b(?:from|import)\s*['"](\.{1,2}\/[^'"]+)['"]/g),
