@@ -7,7 +7,7 @@ async function request(url, method='GET', data=null, fetchImpl=fetch) {
       ...(data!==null?{headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{}),
     })
   } catch {
-    throw Error('Python backend is unavailable. Start npm run dev:api.')
+    throw Error('Python backend is unavailable. Start cd backend && python3 -m portal_api.fast_validate.')
   }
   const result=await response.json().catch(()=>null)
   if (!response.ok || !result) throw Error(result?.error||`Backend HTTP ${response.status}`)
@@ -34,7 +34,7 @@ export async function validatePortalDraft(id,fetchImpl=fetch) {
     response=await fetchImpl('/api/team-models/validate',{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id}),
     })
-  } catch { throw Error('Python backend is unavailable. Start npm run dev:api.') }
+  } catch { throw Error('Python backend is unavailable. Start cd backend && python3 -m portal_api.fast_validate.') }
   const result=await response.json().catch(()=>null)
   // HTTP 422 means dbt parsing/compilation failed: return detailed steps/logs.
   if(response.status===422 && typeof result?.ok==='boolean') return result
