@@ -1,6 +1,6 @@
 """Conflicts must be explained without knowing the team's identity."""
 import unittest
-from server.validation_diagnostics import diagnose
+from portal_api.validation_diagnostics import diagnose
 
 
 class DiagnosticTests(unittest.TestCase):

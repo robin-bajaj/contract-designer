@@ -9,7 +9,7 @@ import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
-from server.fast_validate import validate_dbt
+from portal_api.fast_validate import validate_dbt
 
 CDO_YAML = """version: 2
 models:

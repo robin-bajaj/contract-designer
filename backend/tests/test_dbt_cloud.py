@@ -3,7 +3,7 @@ import io
 import json
 import unittest
 from unittest.mock import patch
-from server import dbt_cloud
+from portal_api import dbt_cloud
 
 class Response(io.BytesIO):
     def __enter__(self):
@@ -25,7 +25,7 @@ class CloudTests(unittest.TestCase):
         def opener(request,timeout):
             seen.append(request)
             return Response(json.dumps({"data":[{"id":7788}]}).encode())
-        with patch("server.dbt_cloud.urlopen",side_effect=opener):
+        with patch("portal_api.dbt_cloud.urlopen",side_effect=opener):
             result=dbt_cloud.jobs()
         self.assertEqual(result["data"][0]["id"],7788)
         self.assertIn("/api/v2/accounts/12345/jobs/",seen[0].full_url)
@@ -39,7 +39,7 @@ class CloudTests(unittest.TestCase):
             data=json.loads(request.data)
             self.assertIn("existing remote project",data["cause"])
             return Response(b'{"data":{"id":300}}')
-        with patch("server.dbt_cloud.urlopen",side_effect=opener):
+        with patch("portal_api.dbt_cloud.urlopen",side_effect=opener):
             self.assertEqual(dbt_cloud.trigger_configured_job()["data"]["id"],300)
 
     def test_bad_run_identifiers_rejected(self):

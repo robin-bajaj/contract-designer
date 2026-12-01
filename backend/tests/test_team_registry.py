@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from server import team_registry, team_portal
+from portal_api import team_registry, team_portal
 
 
 class TeamRegistryTests(unittest.TestCase):

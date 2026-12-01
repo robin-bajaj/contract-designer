@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from server import database_connections as db, team_portal
+from portal_api import database_connections as db, team_portal
 
 
 class FakeCursor:

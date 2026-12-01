@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 import os
-from server import github_publish as pub, project_connections as pc, team_portal
+from portal_api import github_publish as pub, project_connections as pc, team_portal
 
 SHA="a"*40
 TREE="b"*40

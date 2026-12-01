@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from server import project_connections as pc, team_portal
+from portal_api import project_connections as pc, team_portal
 
 class GithubTokenConnectionTests(unittest.TestCase):
     def setUp(self):

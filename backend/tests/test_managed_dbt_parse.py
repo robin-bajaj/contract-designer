@@ -11,8 +11,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from server import team_portal
-from server.fast_validate import PROFILE
+from portal_api import team_portal
+from portal_api.fast_validate import PROFILE
 
 
 @unittest.skipUnless(shutil.which("dbt"), "dbt Core not installed")

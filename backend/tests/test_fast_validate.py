@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from server.fast_validate import InputError, StepFailure, validate_dbt, validate_payload, check_staging_sql
+from portal_api.fast_validate import InputError, StepFailure, validate_dbt, validate_payload, check_staging_sql
 
 YAML = """version: 2
 models:
@@ -24,7 +24,7 @@ class FastValidationTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        from server.team_portal import project_path
+        from portal_api.team_portal import project_path
         patcher = patch.dict("os.environ", {
             "PORTAL_DB_PATH": str(Path(self.temp.name) / "portal.sqlite3"),
             "DBT_PROJECT_PATH": "",
@@ -56,7 +56,7 @@ class FastValidationTests(unittest.TestCase):
                 (project/"target/manifest.json").write_text("{}")
                 self.assertIn("semantic_portal:",(project/".ci/profiles.yml").read_text())
             return "ok"
-        with patch("server.fast_validate.shutil.which",return_value="/usr/bin/dbt"):
+        with patch("portal_api.fast_validate.shutil.which",return_value="/usr/bin/dbt"):
             result=validate_dbt(PAYLOAD,runner=runner)
         self.assertTrue(result["ok"],result)
         self.assertEqual(steps,["dbt Core parse"])
@@ -89,9 +89,9 @@ class FastValidationTests(unittest.TestCase):
                 (project / "target").mkdir()
                 (project / "target/manifest.json").write_text("{}")
             return "ok"
-        with patch("server.fast_validate.project_connections.connection_for", return_value=connection), \
-             patch("server.fast_validate.project_snapshot.snapshot", side_effect=snapshot), \
-             patch("server.fast_validate.shutil.which", return_value="/usr/bin/dbt"):
+        with patch("portal_api.fast_validate.project_connections.connection_for", return_value=connection), \
+             patch("portal_api.fast_validate.project_snapshot.snapshot", side_effect=snapshot), \
+             patch("portal_api.fast_validate.shutil.which", return_value="/usr/bin/dbt"):
             result = validate_dbt(draft, runner=runner)
         self.assertTrue(result["ok"], result)
         self.assertEqual(result["validationRevision"], "a" * 40)
@@ -148,9 +148,9 @@ class FastValidationTests(unittest.TestCase):
                 (Path(cwd)/"target").mkdir()
                 (Path(cwd)/"target/manifest.json").write_text("{}")
             return "ok"
-        with patch("server.fast_validate.project_connections.connection_for",return_value=connection), \
-             patch("server.fast_validate.project_snapshot.snapshot",side_effect=snapshot), \
-             patch("server.fast_validate.shutil.which",return_value="/usr/bin/dbt"), \
+        with patch("portal_api.fast_validate.project_connections.connection_for",return_value=connection), \
+             patch("portal_api.fast_validate.project_snapshot.snapshot",side_effect=snapshot), \
+             patch("portal_api.fast_validate.shutil.which",return_value="/usr/bin/dbt"), \
              patch.dict("os.environ",{"CDO_GOVERNANCE_PATH":""}):
             result=validate_dbt(draft,runner=runner)
         self.assertTrue(result["ok"],result)
@@ -169,7 +169,7 @@ class FastValidationTests(unittest.TestCase):
                 (project/"target").mkdir()
                 (project/"target/manifest.json").write_text("{}")
             return "ok"
-        with patch("server.fast_validate.shutil.which",return_value="/usr/bin/dbt"):
+        with patch("portal_api.fast_validate.shutil.which",return_value="/usr/bin/dbt"):
             result=validate_dbt(draft,runner=runner)
         self.assertTrue(result["ok"],result)
         self.assertEqual(seen,["dbt Core parse"])
@@ -186,7 +186,7 @@ class FastValidationTests(unittest.TestCase):
                 folder.mkdir()
                 (folder/"manifest.json").write_text("{}")
             return "ok"
-        with patch("server.fast_validate.shutil.which",return_value="/usr/bin/dbt"):
+        with patch("portal_api.fast_validate.shutil.which",return_value="/usr/bin/dbt"):
             result=validate_dbt(PAYLOAD,runner=runner)
         self.assertTrue(result["ok"],result)
         self.assertEqual(steps,["dbt Core parse"])
@@ -231,7 +231,7 @@ models:
                 (manifest / "manifest.json").write_text("{}")
             return "ok"
         with patch.dict("os.environ", {"CDO_GOVERNANCE_PATH": "/missing/local/governance"}):
-            with patch("server.fast_validate.shutil.which", return_value="/usr/local/bin/dbt"):
+            with patch("portal_api.fast_validate.shutil.which", return_value="/usr/local/bin/dbt"):
                 result = validate_dbt({**PAYLOAD, "yamlText": inherited}, runner=runner)
         self.assertTrue(result["ok"], result)
         self.assertEqual(result["compiledYaml"], YAML)
@@ -260,7 +260,7 @@ models:
                 (target/"manifest.json").write_text("{}")
             return "ok"
         with patch.dict("os.environ", {"CDO_GOVERNANCE_PATH": str(folder)}):
-            with patch("server.fast_validate.shutil.which", return_value="/usr/local/bin/dbt"):
+            with patch("portal_api.fast_validate.shutil.which", return_value="/usr/local/bin/dbt"):
                 result = validate_dbt({**PAYLOAD, "yamlText": inherited}, runner=runner)
         self.assertTrue(result["ok"], result)
         self.assertNotIn("Load approved CDO contracts", calls)
@@ -270,7 +270,7 @@ models:
             if name == "dbt Core parse":
                 raise StepFailure(name, "Compilation Error: Model depends on a node named 'team_a_positions' which was not found")
             return "ok"
-        with patch("server.fast_validate.shutil.which", return_value="/usr/local/bin/dbt"):
+        with patch("portal_api.fast_validate.shutil.which", return_value="/usr/local/bin/dbt"):
             result = validate_dbt(PAYLOAD, runner=runner)
         self.assertFalse(result["ok"])
         self.assertIn("team_a_positions", result["error"])

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from server import team_portal as portal
+from portal_api import team_portal as portal
 
 YAML = """version: 2
 models:
@@ -53,7 +53,7 @@ class PortalTests(unittest.TestCase):
                   "prUrl":"https://github.com/example/team-a/pull/22",
                   "prNumber":22,"paths":["models/staging/team_a/team_a_new.sql",
                                      "models/semantic_models/team_a/equity_new.yml"]}
-        with patch("server.github_publish.publish",return_value=response) as publish:
+        with patch("portal_api.github_publish.publish",return_value=response) as publish:
             result=portal.publish_draft(draft["id"])
         publish.assert_called_once()
         self.assertEqual(publish.call_args.args[1],YAML)
@@ -83,7 +83,7 @@ class PortalTests(unittest.TestCase):
     def test_remote_publish_failure_leaves_draft_validated(self):
         saved=portal.save_draft(payload())
         portal.mark_validated(saved["id"],{"ok":True,"compiledYaml":YAML,"validationRevision":"a"*40,"validatedRepository":"example/team-a"})
-        with patch("server.github_publish.publish",
+        with patch("portal_api.github_publish.publish",
                    side_effect=portal.PortalError("GitHub permission denied",403)):
             with self.assertRaisesRegex(portal.PortalError,"GitHub permission denied"):
                 portal.publish_draft(saved["id"])
@@ -92,7 +92,7 @@ class PortalTests(unittest.TestCase):
     def test_published_sql_is_discoverable_as_source(self):
         saved=portal.save_draft(payload())
         portal.mark_validated(saved["id"],{"ok":True,"compiledYaml":YAML,"validationRevision":"a"*40,"validatedRepository":"example/team-a"})
-        with patch("server.github_publish.publish",return_value={
+        with patch("portal_api.github_publish.publish",return_value={
             "status":"pr-open","prUrl":"https://github.com/example/team-a/pull/22",
             "prNumber":22}):
             portal.publish_draft(saved["id"])

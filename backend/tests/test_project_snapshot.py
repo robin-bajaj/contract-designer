@@ -5,7 +5,7 @@ import unittest
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
-from server import project_snapshot, team_ids, team_portal
+from portal_api import project_snapshot, team_ids, team_portal
 
 SHA = "a" * 40
 
@@ -45,11 +45,11 @@ class SnapshotTests(unittest.TestCase):
             def __exit__(self, *args): return False
 
         with tempfile.TemporaryDirectory() as temp:
-            with patch("server.project_snapshot.project_connections.require_team"), \
-                 patch("server.project_snapshot.project_connections.connection_for", return_value=connection), \
-                 patch("server.project_snapshot.project_connections.connect") as db, \
-                 patch("server.project_snapshot.project_connections._github_request", return_value={"commit": {"sha": SHA}}), \
-                 patch("server.project_snapshot.urlopen", return_value=Response()):
+            with patch("portal_api.project_snapshot.project_connections.require_team"), \
+                 patch("portal_api.project_snapshot.project_connections.connection_for", return_value=connection), \
+                 patch("portal_api.project_snapshot.project_connections.connect") as db, \
+                 patch("portal_api.project_snapshot.project_connections._github_request", return_value={"commit": {"sha": SHA}}), \
+                 patch("portal_api.project_snapshot.urlopen", return_value=Response()):
                 db.return_value.__enter__.return_value.execute.return_value.fetchone.return_value = None
                 result = project_snapshot.snapshot("team-risk", Path(temp)/"linked")
             self.assertEqual(result["revision"], SHA)
@@ -63,11 +63,11 @@ class SnapshotTests(unittest.TestCase):
         }
         connection = {"repository": "example/models", "branch": "main", "subdirectory": ""}
         with tempfile.TemporaryDirectory() as temp:
-            with patch("server.project_snapshot.project_connections.require_team"), \
-                 patch("server.project_snapshot.project_connections.connection_for", return_value=connection), \
-                 patch("server.project_snapshot.project_connections.connect") as db, \
-                 patch("server.project_snapshot.project_connections._github_request", return_value={"commit": {"sha": SHA}}), \
-                 patch("server.project_snapshot.urlopen") as url:
+            with patch("portal_api.project_snapshot.project_connections.require_team"), \
+                 patch("portal_api.project_snapshot.project_connections.connection_for", return_value=connection), \
+                 patch("portal_api.project_snapshot.project_connections.connect") as db, \
+                 patch("portal_api.project_snapshot.project_connections._github_request", return_value={"commit": {"sha": SHA}}), \
+                 patch("portal_api.project_snapshot.urlopen") as url:
                 db.return_value.__enter__.return_value.execute.return_value.fetchone.return_value = None
                 url.return_value.__enter__.return_value = io.BytesIO(archive(files))
                 with self.assertRaises(team_portal.PortalError):

@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from server import project_connections as pc, team_portal, dbt_cloud
+from portal_api import project_connections as pc, team_portal, dbt_cloud
 
 TOKEN = "dbt-test-token-in-encrypted-store"
 SHA, TREE_SHA = "a"*40, "b"*40
@@ -46,11 +46,11 @@ class TeamLeadConnectionTests(unittest.TestCase):
         p=patch.dict(os.environ,{"PORTAL_DB_PATH":str(self.db)})
         p.start(); self.addCleanup(p.stop)
         for name,func in [
-            ("server.dbt_cloud.connected_projects",projects),
-            ("server.dbt_cloud.connected_project",project),
-            ("server.dbt_cloud.connected_environments",environments),
-            ("server.dbt_cloud.connected_repository",repository),
-            ("server.project_connections._github",github),
+            ("portal_api.dbt_cloud.connected_projects",projects),
+            ("portal_api.dbt_cloud.connected_project",project),
+            ("portal_api.dbt_cloud.connected_environments",environments),
+            ("portal_api.dbt_cloud.connected_repository",repository),
+            ("portal_api.project_connections._github",github),
         ]:
             mocked=patch(name,side_effect=func)
             mocked.start();self.addCleanup(mocked.stop)

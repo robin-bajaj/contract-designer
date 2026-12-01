@@ -1,6 +1,6 @@
 """Code-free dbt project onboarding stays restricted to local development."""
 import unittest
-from server.fast_validate import local_onboarding_request_allowed
+from portal_api.fast_validate import local_onboarding_request_allowed
 
 class LocalOnboardingTests(unittest.TestCase):
     def test_local_vite_proxy_request_allowed(self):

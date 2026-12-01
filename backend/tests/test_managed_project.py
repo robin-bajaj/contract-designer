@@ -5,10 +5,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from server.managed_project import (
+from portal_api.managed_project import (
     GROUPS_FILE, PROJECT_FILE, TEAM_DIRS, TIME_SPINE_YAML, TIME_SPINE_SQL, ManagedProjectError, ensure_project,
 )
-from server import team_portal
+from portal_api import team_portal
 
 
 class ManagedProjectTests(unittest.TestCase):
