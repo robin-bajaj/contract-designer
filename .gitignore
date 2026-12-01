@@ -19,3 +19,7 @@ coverage/
 *.log
 .idea/
 .vscode/
+
+# Python packaging artifacts
+*.egg-info/
+build/
