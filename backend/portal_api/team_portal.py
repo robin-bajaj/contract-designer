@@ -33,8 +33,12 @@ def project_path() -> Path:
 
 
 def database_path() -> Path:
-    value = os.environ.get("PORTAL_DB_PATH", ".portal/models.sqlite3")
-    return Path(value).expanduser().resolve()
+    value = os.environ.get("PORTAL_DB_PATH")
+    if value:
+        return Path(value).expanduser().resolve()
+    # Preserve the historical repo-root .portal/ data directory across
+    # the frontend/backend split, regardless of the current working directory.
+    return Path(__file__).resolve().parents[2] / ".portal" / "models.sqlite3"
 
 
 def connect():
