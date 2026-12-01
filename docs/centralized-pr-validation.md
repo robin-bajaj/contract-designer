@@ -7,16 +7,16 @@ routes PRs to one CDO-owned validation service. This implementation is an
 **opt-in migration milestone**, not yet an activated deployment.
 
 ## Components
-- `server/fast_validate.py` POST `/api/github/webhook`: accepts signed GitHub
+- `backend/portal_api/fast_validate.py` POST `/api/github/webhook`: accepts signed GitHub
   `pull_request` events; returns 403 on invalid HMAC; enqueues rather than
   executing dbt on the API server
-- `server/central_ci_queue.py`: durable SQLite queue / status; deduplicates
+- `backend/portal_api/central_ci_queue.py`: durable SQLite queue / status; deduplicates
   repeated deliveries per repo/PR/commit
-- `server/central_ci_worker.py`: separate process, `--once` or `--loop`;
+- `backend/portal_api/central_ci_worker.py`: separate process, `--once` or `--loop`;
   production deployment **must sandbox each PR in isolated worker containers**
-- `server/github_app_ci.py`: GitHub App installation tokens and GitHub Check
+- `backend/portal_api/github_app_ci.py`: GitHub App installation tokens and GitHub Check
   Runs named `CDO Central Semantic Validation`
-- `server/central_ci.py`: downloads an exact PR Git commit from the team's
+- `backend/portal_api/central_ci.py`: downloads an exact PR Git commit from the team's
   connected repo; compiles central contracts; runs `dbt parse`, `dbt build`
   against a restricted Postgres validation database; no per-team workflow YAML
 
@@ -74,9 +74,9 @@ G. Test one actual PR end to end including an intentionally invalid dbt
 
 ## Local worker command
 ```bash
-python -m server.central_ci_worker --once
+python -m portal_api.central_ci_worker --once
 # or run in a separate persistent isolated worker container:
-python -m server.central_ci_worker --loop
+python -m portal_api.central_ci_worker --loop
 ```
 
 ## Initial scope / limitations

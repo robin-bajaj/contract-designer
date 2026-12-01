@@ -1,59 +1,59 @@
 # Repository contribution conventions
 
-## Product and security boundaries
+## Boundaries
 
-This repository is a **localhost development POC** with a demo role gateway.
-Do not describe it as SSO/RBAC authenticated or production ready. Team and CDO
-business actions must eventually be authorized on the backend using approved
-identity and service credentials. Browser tokens, local SQLite encryption
-and dummy dbt profiles are not production controls.
+This repo is a local semantic-governance **POC**. The role picker is not SSO
+or backend authorization. Avoid claiming production safety or changing
+governed contracts as a side effect of UI edits. Approved contract YAML lives
+in the separate `cdo-semantic-governance` repository; review and version it.
 
-Approved CDO YAML is owned by the separate
-`cdo-semantic-governance/contracts/` repository on `main`.
-Unmerged drafts and UI canvas state are not authoritative contracts.
-Changes to a released contract must use a new version and pass governance
-review. Preserve existing YAML property names and versioned references.
+## Language-specific projects
 
-## Source organization
+- `frontend/` is the React/Vite project with its own `package.json`,
+  `package-lock.json`, `index.html`, and `src/`.
+  - `frontend/src/features/auth/`: demonstration login and role gateway.
+  - `frontend/src/features/team/`: team project and model workspace.
+  - `frontend/src/features/connections/`: dbt, Git, database configuration UI.
+  - `frontend/src/features/{canvas,composition,editor,explorer,layout}/`:
+    CDO UI and common shell.
+  - `frontend/src/domain/`: pure contract/semantic rules.
+  - `frontend/src/services/`: external adapters and local HTTP clients.
+- `backend/` is the Python project.
+  - `backend/portal_api/`: importable backend package with relative imports.
+  - `backend/tests/`: test modules importing `portal_api`.
+  - `backend/requirements.txt`, `backend/pyproject.toml`: Python configuration.
+- `scripts/`, `docs/`, `.github/workflows/`: repository-wide resources.
 
-- `src/main.jsx`: React entry point only.
-- `src/App.jsx`: CDO workspace orchestration.
-- `src/features/auth/`: demo login/role gateway only.
-- `src/features/team/`: team workspaces, dbt model editor and staging UI.
-- `src/features/connections/`: integration and team-lead setup UI.
-- `src/features/canvas/`: CDO graph and lineage.
-- `src/features/editor/`: contract form and live YAML.
-- `src/features/composition/`: enterprise composition editor.
-- `src/features/explorer/`: approved contract navigation.
-- `src/features/layout/`: signed-in shared header.
-- `src/domain/contracts/`: pure contract model and validation.
-- `src/domain/semantics/`: pure team semantic model logic.
-- `src/services/`: external providers, backend calls and cache adapters.
-- `server/`: Python loopback API, dbt Core validation and connections.
-- `docs/`: current architecture; older notes under `docs/archive/`.
+Do not create a second root `src/` or `server/` directory. Keep frontend
+and backend dependencies separately declared. React components use
+PascalCase; JS helpers camelCase; Python modules snake_case and test_*.py
+under tests. Preserve public YAML keys and contract version semantics.
 
-React components use PascalCase JSX and matching CSS; business helpers
-use camelCase JS; Python modules use snake_case. Colocate `*.test.js`
-and `test_*.py`. Use LF, UTF-8 and the checked-in `.editorconfig`.
+## Commands
 
-Avoid building a second implementation of logic already in a domain module.
-Keep external network access inside services/backend and configuration
-outside application business logic. Do not import UI into domain logic.
+From repo root, run:
+```sh
+node scripts/check-structure.mjs
+npm test --prefix frontend
+npm run build --prefix frontend
+```
 
-## Change/verification discipline
+For the Python suite, from `backend/`:
+```sh
+python3 -m unittest discover -s tests -p 'test_*.py'
+```
 
-1. Create a review branch. Avoid mass format changes mixed with behavior edits.
-2. Run `npm ci && npm run check`.
-3. Run `npm run test:api` in a Python 3.12 environment with
-   `server/requirements.txt` installed.
-4. Review the generated GitHub CI results and inspect UI changes in a browser.
-5. Document security limits and dependencies in the PR. Do not merge
-   automatically; preserve a clear review boundary.
-6. Never commit credentials, production data, or local `.portal/` artifacts.
+Start backend from `backend/` with `python3 -m portal_api.fast_validate`;
+start frontend from `frontend/` with `npm run dev`. The API remains
+loopback-only. Run CI and manually inspect UI changes before merging.
 
-Structural/name checks are in `scripts/check-structure.mjs`. If a filename
-or directory must change, update every import, tests, documentation and
-backend/CI reference in the same PR.
+## Security and review
+
+Never commit secrets, `.portal/` data, warehouse passwords or real client
+data. Source transfer into an enterprise system must be authorized.
+The backend `fast_validate.py` still combines HTTP and validation logic:
+a future architecture change should separate routes, validation services
+and isolated workers without losing tests.
 
 See `docs/architecture.md`, `docs/production-readiness.md`, and
-`SECURITY.md` for current capabilities and release blockers.
+`SECURITY.md`.
