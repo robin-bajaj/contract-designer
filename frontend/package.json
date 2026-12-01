@@ -9,9 +9,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test",
     "check": "npm run lint:structure && npm test && npm run build",
-    "dev:api": "python3 -m server.fast_validate",
-    "test:api": "python3 -m unittest discover -s server -p 'test_*.py'",
-    "lint:structure": "node scripts/check-structure.mjs"
+    "lint:structure": "node ../scripts/check-structure.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",
