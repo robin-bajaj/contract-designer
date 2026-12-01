@@ -77,6 +77,7 @@ for (const filename of files) {
   const imports = [
     ...source.matchAll(/\b(?:from|import)\s*['"](\.{1,2}\/[^'"]+)['"]/g),
     ...source.matchAll(/\bnew URL\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*,\s*import\.meta\.url/g),
+    ...source.matchAll(/\bread\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g),
   ]
   for (const match of imports) {
     const relative = match[1].split('?')[0]
