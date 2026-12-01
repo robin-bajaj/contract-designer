@@ -1,26 +1,59 @@
-# Contract Designer repository conventions
+# Repository contribution conventions
 
-## Scope and ownership
+## Product and security boundaries
 
-The catalog belongs to `robin-bajaj/cdo-semantic-governance/contracts/` on `main`. UI drafts, canvas coordinates and browser preferences must never be represented as approved GitHub contracts or embedded into logical contract YAML. New versions are submitted by PR and validated by the governance repository CI; never modify released versions in place.
+This repository is a **localhost development POC** with a demo role gateway.
+Do not describe it as SSO/RBAC authenticated or production ready. Team and CDO
+business actions must eventually be authorized on the backend using approved
+identity and service credentials. Browser tokens, local SQLite encryption
+and dummy dbt profiles are not production controls.
 
-## Organization
+Approved CDO YAML is owned by the separate
+`cdo-semantic-governance/contracts/` repository on `main`.
+Unmerged drafts and UI canvas state are not authoritative contracts.
+Changes to a released contract must use a new version and pass governance
+review. Preserve existing YAML property names and versioned references.
 
-- `src/main.jsx`: bootstraps React only.
-- `src/App.jsx`: assembles workspace and editor behavior.
-- `src/domain/contracts/`: pure serialization, validation and version-aware inheritance functions.
-- `src/features/canvas/`: layout and graph interactions.
-- `src/features/explorer/`: sidebar component.
-- `src/features/editor/`: editor sub-components.
-- `src/services/github/`: GitHub registry and PR API interactions.
-- `src/services/storage/`: cached approved GitHub registry snapshot only.
+## Source organization
 
-Use PascalCase for React components, camelCase for non-component files, and colocate `.test.js` files with their modules. Preserve the existing YAML shape (`name`, `version`, `attributes`, `metrics`, `uses`, `include`). Use name+version to resolve every dependency.
+- `src/main.jsx`: React entry point only.
+- `src/App.jsx`: CDO workspace orchestration.
+- `src/features/auth/`: demo login/role gateway only.
+- `src/features/team/`: team workspaces, dbt model editor and staging UI.
+- `src/features/connections/`: integration and team-lead setup UI.
+- `src/features/canvas/`: CDO graph and lineage.
+- `src/features/editor/`: contract form and live YAML.
+- `src/features/composition/`: enterprise composition editor.
+- `src/features/explorer/`: approved contract navigation.
+- `src/features/layout/`: signed-in shared header.
+- `src/domain/contracts/`: pure contract model and validation.
+- `src/domain/semantics/`: pure team semantic model logic.
+- `src/services/`: external providers, backend calls and cache adapters.
+- `server/`: Python loopback API, dbt Core validation and connections.
+- `docs/`: current architecture; older notes under `docs/archive/`.
 
-## Release discipline
+React components use PascalCase JSX and matching CSS; business helpers
+use camelCase JS; Python modules use snake_case. Colocate `*.test.js`
+and `test_*.py`. Use LF, UTF-8 and the checked-in `.editorconfig`.
 
-Run `npm ci && npm run check` and review CI before merging. No access token may enter browser storage, URLs, logs, or committed files. Direct browser GitHub token publishing is a prototype limitation and must be replaced with authenticated server-side operations before multi-user production use. Keep changes scoped to this repository unless an independent governance PR is explicitly requested.
+Avoid building a second implementation of logic already in a domain module.
+Keep external network access inside services/backend and configuration
+outside application business logic. Do not import UI into domain logic.
 
-## Demo role gateway
+## Change/verification discipline
 
-`src/features/auth/` implements a three-role **UI demonstration only**. Only the CDO selection mounts Contract Designer; Team A and Team C render placeholder team workspaces. Do not treat this as authentication or authorization, and do not assert role restrictions are enforced server-side. Production requires an identity provider, server-side sessions, RBAC, and GitHub App integration before protected actions can be trusted.
+1. Create a review branch. Avoid mass format changes mixed with behavior edits.
+2. Run `npm ci && npm run check`.
+3. Run `npm run test:api` in a Python 3.12 environment with
+   `server/requirements.txt` installed.
+4. Review the generated GitHub CI results and inspect UI changes in a browser.
+5. Document security limits and dependencies in the PR. Do not merge
+   automatically; preserve a clear review boundary.
+6. Never commit credentials, production data, or local `.portal/` artifacts.
+
+Structural/name checks are in `scripts/check-structure.mjs`. If a filename
+or directory must change, update every import, tests, documentation and
+backend/CI reference in the same PR.
+
+See `docs/architecture.md`, `docs/production-readiness.md`, and
+`SECURITY.md` for current capabilities and release blockers.

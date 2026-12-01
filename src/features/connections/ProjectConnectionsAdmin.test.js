@@ -5,8 +5,8 @@ import {fileURLToPath} from 'node:url'
 
 const read=path=>readFileSync(fileURLToPath(new URL(path,import.meta.url)),'utf8')
 const admin=read('./ProjectConnectionsAdmin.jsx')
-const workspace=read('./TeamWorkspace.jsx')
-const frame=read('./TeamWorkspaceFrame.jsx')
+const workspace=read('../team/TeamWorkspace.jsx')
+const frame=read('../team/TeamWorkspaceFrame.jsx')
 const backend=read('../../../server/fast_validate.py')
 
 test('Team A/C members configure dbt inside workspace without a lead code',()=>{
@@ -27,7 +27,7 @@ test('service token is erased after save and never stored in browser storage',()
   assert.doesNotMatch(admin,/localStorage|sessionStorage|document\.cookie/)
 })
 test('team workspace opens discovered Git files in read-only project explorer',()=>{
-  const tree=read('./ProjectFileTree.jsx')
+  const tree=read('../team/ProjectFileTree.jsx')
   assert.match(workspace,/teamConnectedModels\(role\)/)
   assert.match(workspace,/teamConnectedFile\(role,path\)/)
   assert.match(workspace,/files=\{discoveredFiles\}/)

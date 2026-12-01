@@ -1,4 +1,5 @@
-// Legacy sample definitions retained only as test fixtures; never displayed in the GitHub catalog.
+// Test-only legacy contract samples for serialization and compatibility regression tests.
+// Not loaded by the application or published as governed contracts.
 export const initialContracts = [
   {
     id: 'cdo.all', name: 'cdo.all', version: 1, description: 'Enterprise business dictionary. Logical definitions only; not a dbt model.', uses: null,

@@ -7,7 +7,7 @@ import { ROLE_OPTIONS } from '../auth/roles.js'
 const read = path => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
 const gateway = read('../auth/RoleGateway.jsx')
 const designer = read('../../App.jsx')
-const teams = read('../auth/TeamWorkspace.jsx')
+const teams = read('../team/TeamWorkspace.jsx')
 const header = read('./WorkspaceHeader.jsx')
 
 test('one shared workspace header is rendered before every registered role workspace', () => {

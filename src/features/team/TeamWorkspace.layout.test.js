@@ -8,8 +8,8 @@ const team = read('./TeamWorkspace.jsx')
 const frame = read('./TeamWorkspaceFrame.jsx')
 const tree = read('./ProjectFileTree.jsx')
 const css = read('./TeamWorkspace.css')
-const gateway = read('./RoleGateway.jsx')
-const roles = read('./roles.js')
+const gateway = read('../auth/RoleGateway.jsx')
+const roles = read('../auth/roles.js')
 
 test('Team A, Team C, and registered teams share the same CDO-style sidebar frame', () => {
   assert.match(gateway, /<TeamWorkspace role=\{role\} roleOptions=\{roleOptions\}/)
