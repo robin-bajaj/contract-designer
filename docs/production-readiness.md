@@ -13,7 +13,7 @@ and naming checks do not make it deployable in a regulated environment.
 | Database | Optional read-only PostgreSQL connection | Centrally managed least-privilege accounts and disposable validation schema for builds |
 | CI and releases | Node, frontend build and Python tests | Required protected branch checks, artifact provenance, integration tests and manual approval gates |
 | Observability | Local logs/status | Structured audit events, request IDs, metrics, alerting and retention |
-| Dependencies | npm lockfile; partially ranged Python requirements | Internal npm/PyPI mirrors, vulnerability/license scanning, Python lock or hashed constraints |
+| Dependencies | frontend npm lockfile; partially ranged backend Python requirements | Internal npm/PyPI mirrors, vulnerability/license scanning, Python lock or hashed constraints |
 | Data governance | CDO contracts and reviewed compositions exist in a separate repo | Contract/version pinning, schema compatibility, approvals and lineage verification |
 | Configuration | Development hostnames and POC repository defaults | Environment-specific configuration without hardcoded external ownership |
 | UX quality | Unit tests and source-based layout assertions | E2E browser testing, accessibility review and production error handling |
@@ -37,7 +37,7 @@ and naming checks do not make it deployable in a regulated environment.
 
 ## Structural housekeeping already enforced
 
-`npm run lint:structure` checks directory/file naming, case-sensitive path
+`node scripts/check-structure.mjs` (or `npm run lint:structure` from `frontend/`) checks directory/file naming, case-sensitive path
 conflicts, missing relative JS imports, and feature ownership boundaries.
 It is a **structural check only**; no claims of formal JS/Python security or
 type analysis should be inferred from its passing result.
